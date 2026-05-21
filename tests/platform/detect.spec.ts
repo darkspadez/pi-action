@@ -13,10 +13,16 @@ describe('detectPlatform', () => {
     expect(detectPlatform()).toBe('gitlab');
   });
 
-  test('returns github when GITHUB_ACTIONS is true', () => {
-    process.env.GITHUB_ACTIONS = 'true';
-    delete process.env.GITLAB_CI;
+  test('treats GITLAB_CI values other than "true" as github', () => {
+    process.env.GITLAB_CI = '1';
+    delete process.env.PI_PLATFORM;
     expect(detectPlatform()).toBe('github');
+  });
+
+  test('normalizes a mixed-case PI_PLATFORM override', () => {
+    process.env.PI_PLATFORM = 'GitLab';
+    delete process.env.GITLAB_CI;
+    expect(detectPlatform()).toBe('gitlab');
   });
 
   test('defaults to github when neither is set', () => {
