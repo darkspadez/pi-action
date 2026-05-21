@@ -28,6 +28,7 @@ export {
 } from './types';
 
 import { createPlatformProvider as createGithubProvider } from './github/provider';
+import { createPlatformProvider as createGitlabProvider } from './gitlab/provider';
 import type { Platform } from './detect';
 import type { CoreAdapter } from '../types';
 import type { PlatformProvider } from './types';
@@ -37,8 +38,7 @@ import type { PlatformProvider } from './types';
  */
 export function createPlatformProvider(platform: Platform, core: CoreAdapter): PlatformProvider {
   if (platform === 'gitlab') {
-    // Wired up in Task 1.9.
-    throw new Error('GitLab platform provider not yet implemented');
+    return createGitlabProvider(core);
   }
   return createGithubProvider(core);
 }

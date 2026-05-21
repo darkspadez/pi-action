@@ -50,7 +50,4 @@ export function isModuleContextInitialized(): boolean {
   return moduleContext.isInitialized();
 }
 
-// NOTE: The provider barrel re-export is intentionally deferred until Task 1.9
-// creates src/platform/gitlab/provider.ts. Do NOT add it yet — it would break
-// the build because the module does not exist.
-// export { createPlatformProvider } from './provider';
+export { createPlatformProvider } from './provider';
