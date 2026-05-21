@@ -42,9 +42,11 @@ describe('gitlab comment helpers', () => {
   });
 
   test('prependHeader is idempotent (strips an existing header)', () => {
+    const sentinel = '> 🤖 **Pi Action**';
     const once = prependHeader('Body');
     const twice = prependHeader(once);
-    expect(twice.split('Pi Action').length - 1).toBe(1);
+    expect(twice.split(sentinel).length - 1).toBe(1);
+    expect(twice).toContain('Body');
   });
 
   test('noteablePath builds MR vs issue path', () => {

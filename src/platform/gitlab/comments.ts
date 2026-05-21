@@ -50,7 +50,10 @@ export function formatNumber(value: number): string {
 const HEADER_SENTINEL = '> 🤖 **Pi Action**';
 
 function jobUrl(): string | undefined {
-  return process.env.CI_JOB_URL ?? process.env.CI_PIPELINE_URL ?? undefined;
+  // Use `||` (not `??`) so an env var that is set but empty falls through to
+  // the next candidate rather than yielding a blank URL.
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+  return process.env.CI_JOB_URL || process.env.CI_PIPELINE_URL || undefined;
 }
 
 export function buildHeader(): string {
@@ -131,12 +134,13 @@ export async function updateNote(
 
 export async function listNotes(kind: Noteable, iid: number, max = 100): Promise<ThreadComment[]> {
   const out: ThreadComment[] = [];
+  const perPage = Math.min(max, 100);
   let page = 1;
   while (out.length < max) {
     const { data } = await gitlabRequestWithHeaders<GitLabNote[]>(
       'GET',
       `${noteablePath(kind, iid)}/notes`,
-      { query: { per_page: Math.min(max, 100), page, sort: 'asc' } }
+      { query: { per_page: perPage, page, sort: 'asc' } }
     );
     if (data.length === 0) {
       break;
@@ -154,12 +158,22 @@ export async function listNotes(kind: Noteable, iid: number, max = 100): Promise
         ...(n.updated_at ? { updated_at: n.updated_at } : {}),
       });
     }
-    if (data.length < 100) {
+    if (data.length < perPage) {
       break;
     }
     page++;
   }
   return out;
+}
+
+/** Parse the optional pre-posted progress note id from PI_INITIAL_NOTE_ID. */
+function resolveInitialNoteId(): number | undefined {
+  const raw = process.env.PI_INITIAL_NOTE_ID;
+  if (!raw) {
+    return undefined;
+  }
+  const id = parseInt(raw, 10);
+  return Number.isNaN(id) ? undefined : id;
 }
 
 /**
@@ -172,9 +186,7 @@ export async function postInitialComment(): Promise<void> {
     debug('[comments] no issue/MR in context, skipping initial comment');
     return;
   }
-  const existingId = process.env.PI_INITIAL_NOTE_ID
-    ? parseInt(process.env.PI_INITIAL_NOTE_ID, 10)
-    : undefined;
+  const existingId = resolveInitialNoteId();
 
   if (existingId) {
     let existingBody = '';
@@ -239,9 +251,7 @@ export async function createFinalComment(body: string, metadata?: CommentMetadat
   const footer = buildFooter(metadata);
   const finalBody = footer ? `${withHeader}\n\n---\n\n${footer}` : withHeader;
 
-  const existingId = process.env.PI_INITIAL_NOTE_ID
-    ? parseInt(process.env.PI_INITIAL_NOTE_ID, 10)
-    : undefined;
+  const existingId = resolveInitialNoteId();
   if (existingId) {
     await updateNote(target.kind, target.iid, existingId, finalBody);
   } else {
