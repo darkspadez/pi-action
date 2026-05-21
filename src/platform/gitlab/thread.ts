@@ -9,7 +9,6 @@ import { parseEvent, isMergeRequestContext, getNoteableIid, buildContext } from 
 import { MAX_COMMENTS } from './constants';
 import type {
   IssueOrPRThread,
-  ThreadComment,
   ReviewComment,
   AddIssueCommentParams,
   AddIssueCommentDetails,
@@ -22,8 +21,15 @@ import type {
   GetIssueOrPRThreadParams,
 } from '../types';
 
+type Noteable = 'issues' | 'merge_requests';
+
 function debug(msg: string): void {
   getCoreAdapter().debug(msg);
+}
+
+/** Build the web URL anchor for a note on an issue or MR. */
+function noteUrl(kind: Noteable, iid: number, noteId: number): string {
+  return `${process.env.CI_SERVER_URL}/${process.env.CI_PROJECT_PATH}/-/${kind}/${iid}#note_${noteId}`;
 }
 
 interface GitLabMR {
@@ -214,25 +220,32 @@ export async function addIssueComment(
   }
 
   // An MR is also addressable; default to issues, fall back to MR on failure.
-  const note = await addNote('issues', issue_number, body).catch(() =>
-    addNote('merge_requests', issue_number, body)
-  );
+  // Track which kind actually accepted the note so the returned URL is correct.
+  const posted = await addNote('issues', issue_number, body)
+    .then(note => ({ note, kind: 'issues' as const }))
+    .catch(() =>
+      addNote('merge_requests', issue_number, body).then(note => ({
+        note,
+        kind: 'merge_requests' as const,
+      }))
+    );
   return {
-    comment_id: note.id,
+    comment_id: posted.note.id,
     issue_number,
-    url: `${process.env.CI_SERVER_URL}/${process.env.CI_PROJECT_PATH}/-/issues/${issue_number}#note_${note.id}`,
+    url: noteUrl(posted.kind, issue_number, posted.note.id),
   };
 }
 
 export async function updateComment(params: UpdateCommentParams): Promise<UpdateCommentDetails> {
   const { comment_id } = params;
-  const body = prependHeader(params.body);
   if (!comment_id) {
     throw new Error('comment_id is required');
   }
-  if (!body?.trim()) {
+  // Validate the caller's raw body before the header is prepended.
+  if (!params.body?.trim()) {
     throw new Error('Comment body is required and cannot be empty');
   }
+  const body = prependHeader(params.body);
 
   const target = resolveTarget();
   if (!target) {
@@ -241,7 +254,7 @@ export async function updateComment(params: UpdateCommentParams): Promise<Update
   const note = await updateNote(target.kind, target.iid, comment_id, body);
   return {
     comment_id: note.id,
-    url: `${process.env.CI_SERVER_URL}/${process.env.CI_PROJECT_PATH}/-/merge_requests/${target.iid}#note_${note.id}`,
+    url: noteUrl(target.kind, target.iid, note.id),
     updated: true,
   };
 }
@@ -287,13 +300,16 @@ export async function createInlineComment(
     `${noteablePath('merge_requests', pull_number)}/discussions`,
     { body: { body, position } }
   );
-  const noteId = discussion.notes?.[0]?.id ?? 0;
+  const noteId = discussion.notes?.[0]?.id;
+  if (!noteId) {
+    throw new Error('GitLab returned a discussion with no notes — inline comment id unavailable');
+  }
   return {
     comment_id: noteId,
     pull_number,
     path,
     line,
-    url: `${process.env.CI_SERVER_URL}/${process.env.CI_PROJECT_PATH}/-/merge_requests/${pull_number}#note_${noteId}`,
+    url: noteUrl('merge_requests', pull_number, noteId),
   };
 }
 
@@ -318,5 +334,3 @@ export async function listComments(params: ListCommentsParams): Promise<ListComm
     total_review_comments: reviewComments.length,
   };
 }
-
-export type { ThreadComment };
