@@ -44,7 +44,9 @@ function buildUrl(path: string, query?: GitLabRequestOptions['query']): string {
   const url = new URL(`${apiBase()}${path}`);
   if (query) {
     for (const [k, v] of Object.entries(query)) {
-      if (v !== undefined) url.searchParams.set(k, String(v));
+      if (v !== undefined) {
+        url.searchParams.set(k, String(v));
+      }
     }
   }
   return url.toString();

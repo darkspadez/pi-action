@@ -1,5 +1,5 @@
 import { describe, expect, test, beforeEach, afterEach, mock } from 'bun:test';
-import { resetModuleContext, setCoreAdapter } from '../../../src/platform/gitlab/index';
+import { resetModuleContext } from '../../../src/platform/gitlab/index';
 import { gitlabRequest, projectId, apiBase } from '../../../src/platform/gitlab/api';
 import type { CoreAdapter } from '../../../src/types';
 
