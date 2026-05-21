@@ -20,6 +20,6 @@
     "exactOptionalPropertyTypes": true,
     "noUncheckedIndexedAccess": true,
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts"],
+  "include": ["src/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts", "bridge/**/*.ts"],
   "exclude": ["node_modules", "dist"],
 }

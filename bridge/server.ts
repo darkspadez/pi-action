@@ -165,5 +165,5 @@ if (import.meta.main) {
       return new Response('not found', { status: 404 });
     },
   });
-  console.log(`Pi bridge listening on :${port}`);
+  console.info(`Pi bridge listening on :${port}`);
 }
