@@ -25,7 +25,9 @@ export function shouldTrigger(hook: NoteHook, trigger: string): boolean {
 }
 
 export function isMergeRequest(hook: NoteHook): boolean {
-  return hook.object_attributes?.noteable_type === 'MergeRequest' || hook.merge_request !== undefined;
+  return (
+    hook.object_attributes?.noteable_type === 'MergeRequest' || hook.merge_request !== undefined
+  );
 }
 
 /** The git ref the triggered pipeline should run against. */

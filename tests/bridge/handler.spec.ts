@@ -19,7 +19,12 @@ describe('bridge handler', () => {
   });
 
   test('shouldTrigger false when trigger phrase absent', () => {
-    expect(shouldTrigger({ ...baseHook, object_attributes: { ...baseHook.object_attributes, note: 'hello' } }, '/pi')).toBe(false);
+    expect(
+      shouldTrigger(
+        { ...baseHook, object_attributes: { ...baseHook.object_attributes, note: 'hello' } },
+        '/pi'
+      )
+    ).toBe(false);
   });
 
   test('buildTriggerForm sets ref to MR source branch and passes event JSON', () => {

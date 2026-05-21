@@ -18,8 +18,16 @@ export interface BridgeConfig {
 
 export interface GitLabClient {
   getAccessLevel(projectId: number, userId: number): Promise<number>;
-  postNote(projectId: number, kind: 'issues' | 'merge_requests', iid: number, body: string): Promise<{ id: number }>;
-  triggerPipeline(projectId: number, form: URLSearchParams): Promise<{ id: number; web_url: string }>;
+  postNote(
+    projectId: number,
+    kind: 'issues' | 'merge_requests',
+    iid: number,
+    body: string
+  ): Promise<{ id: number }>;
+  triggerPipeline(
+    projectId: number,
+    form: URLSearchParams
+  ): Promise<{ id: number; web_url: string }>;
 }
 
 /** Build a real GitLabClient backed by fetch + a PAT. */

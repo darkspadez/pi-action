@@ -141,7 +141,19 @@ describe('Agent', () => {
       };
       const adapter = { ...mockCoreAdapter, debug: mock(debugLogger) };
 
-      new Agent('claude-sonnet-4-5', 'anthropic', '', 'off', adapter as any, mockPlatformProvider, undefined, undefined, undefined, 3, AuthStorage.inMemory());
+      new Agent(
+        'claude-sonnet-4-5',
+        'anthropic',
+        '',
+        'off',
+        adapter as any,
+        mockPlatformProvider,
+        undefined,
+        undefined,
+        undefined,
+        3,
+        AuthStorage.inMemory()
+      );
 
       // Should not log auth debug message
       expect(mockDebug).not.toContain('[auth] Setting api_key token');
