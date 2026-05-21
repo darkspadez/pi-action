@@ -15,7 +15,9 @@ describe('GitLabCoreAdapter', () => {
 
   afterEach(() => {
     process.env = { ...saved };
-    if (fs.existsSync(outFile)) fs.unlinkSync(outFile);
+    if (fs.existsSync(outFile)) {
+      fs.unlinkSync(outFile);
+    }
   });
 
   test('getInput reads INPUT_<UPPER_SNAKE> env var', () => {
