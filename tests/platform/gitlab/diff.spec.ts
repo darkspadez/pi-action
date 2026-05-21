@@ -41,4 +41,17 @@ describe('gitlab diff', () => {
     expect(diff).toContain('src/x.ts');
     expect(diff).not.toContain('dist/y.js');
   });
+
+  test('fetchMRDiff truncates to maxDiffLines with a marker', async () => {
+    const longDiff = Array.from({ length: 20 }, (_, i) => `+line${i}`).join('\n');
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({ changes: [{ old_path: 'a.ts', new_path: 'a.ts', diff: longDiff }] }),
+        { status: 200 }
+      )) as unknown as typeof fetch;
+
+    const diff = await fetchMRDiff(7, 5);
+    expect(diff.split('\n').length).toBe(6); // 5 kept lines + the truncation marker
+    expect(diff).toContain('... (truncated at 5 lines,');
+  });
 });
