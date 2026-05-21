@@ -331,9 +331,12 @@ export class ActionOrchestrator {
    */
   private async exportSessionHtml(pi: PiAgent): Promise<void> {
     const runId = this.platformProvider.getContext().runId;
+    // runId is numeric and may be NaN when no run-id env var is set (local/test
+    // runs); fall back to 'local' so the dir name never becomes "...-NaN".
+    const runIdLabel = runId && !Number.isNaN(runId) ? runId : 'local';
     const outputDir = path.join(
       process.env.RUNNER_TEMP ?? os.tmpdir(),
-      `pi-session-html-${runId ?? 'local'}`
+      `pi-session-html-${runIdLabel}`
     );
     const htmlPath = path.join(outputDir, 'session.html');
 

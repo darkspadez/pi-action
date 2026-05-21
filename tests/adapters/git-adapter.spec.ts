@@ -59,6 +59,21 @@ describe('ProviderGitAdapter', () => {
     expect(provider.createFinalComment).toHaveBeenCalledWith('body', { provider: 'anthropic' });
   });
 
+  test('deleteReaction forwards the handle to the provider', async () => {
+    const provider = createMockProvider();
+    const adapter = new ProviderGitAdapter(provider);
+    await adapter.deleteReaction({ id: 7 });
+    expect(provider.deleteReaction).toHaveBeenCalledWith({ id: 7 });
+  });
+
+  test('getPrompt forwards the input prompt to the provider', async () => {
+    const provider = createMockProvider();
+    const adapter = new ProviderGitAdapter(provider);
+    const result = await adapter.getPrompt('do the thing');
+    expect(result).toBe('p');
+    expect(provider.getPrompt).toHaveBeenCalledWith('do the thing');
+  });
+
   test('getStartTime delegates to provider', () => {
     const provider = createMockProvider();
     const adapter = new ProviderGitAdapter(provider);

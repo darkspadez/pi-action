@@ -82,6 +82,8 @@ export function createPlatformProvider(core: CoreAdapter): PlatformProvider {
       if (!reaction) {
         return;
       }
+      // The github module's deleteReaction reads only `reaction.data.id`, so we
+      // reconstruct the minimal octokit-shaped object the cast requires.
       await deleteReaction({ data: { id: reaction.id } } as unknown as CreateReactionType);
     },
 
