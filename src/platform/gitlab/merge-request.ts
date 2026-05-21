@@ -40,6 +40,19 @@ function defaultGit(args: string): string {
   }
 }
 
+/**
+ * Count commits on the current branch ahead of `base`. Returns 0 if the
+ * `rev-list` fails — e.g. `base` is not a local ancestor in a shallow CI
+ * checkout — so callers fall back to creating a fresh branch.
+ */
+function commitsAhead(git: GitRunner, base: string): number {
+  try {
+    return parseInt(git(`rev-list --count ${base}..HEAD`) || '0', 10) || 0;
+  } catch {
+    return 0;
+  }
+}
+
 export function validateCreateMRParams(params: CreatePullRequestParams): void {
   if (!params.title || params.title.trim() === '') {
     throw new Error('Merge request title is required and cannot be empty');
@@ -117,7 +130,7 @@ export async function createMergeRequest(
   // Determine head branch: reuse current branch if ahead of base, else create.
   const current = git('branch --show-current');
   let head: string;
-  if (current && current !== base && parseInt(git(`rev-list --count ${base}..HEAD`) || '0', 10) > 0) {
+  if (current && current !== base && commitsAhead(git, base) > 0) {
     head = current;
     git('add -A');
     if (git('status --porcelain')) {

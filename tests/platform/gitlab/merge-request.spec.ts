@@ -29,9 +29,15 @@ describe('gitlab merge request', () => {
     expect(() => validateCreateMRParams({ title: '' })).toThrow(/title is required/);
   });
 
+  test('validateCreateMRParams rejects a title longer than 255 chars', () => {
+    expect(() => validateCreateMRParams({ title: 'x'.repeat(256) })).toThrow(/maximum length/);
+  });
+
   test('generateMRDescription falls back to default text', () => {
     expect(generateMRDescription('custom', 5, 'issue')).toBe('custom');
     expect(generateMRDescription(undefined, 5, 'issue')).toContain('Closes #5');
+    expect(generateMRDescription(undefined, undefined, undefined)).toBe('Created by pi coding agent.');
+    expect(generateMRDescription(undefined, 8, 'pull_request')).toContain('Related to !8');
   });
 
   test('createMergeRequest dryRun does not call git or API', async () => {
