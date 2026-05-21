@@ -244,6 +244,51 @@ jobs:
     path: ${{ steps.pi.outputs.session_html_path }}
 ```
 
+## GitLab CI/CD
+
+pi-action auto-detects GitLab (`GITLAB_CI`) and runs the same agent against the
+GitLab REST API. It works on free self-hosted GitLab.
+
+### Prerequisites
+
+- A **Project or Personal Access Token** with `api` scope, stored as a masked
+  CI/CD variable named `GITLAB_PAT`. (The default `CI_JOB_TOKEN` cannot create
+  notes/discussions and will not work.)
+- Your provider API key as a masked variable `LLM_API_KEY`.
+
+### Non-interactive (review every merge request)
+
+```yaml
+# .gitlab-ci.yml
+include:
+  - component: $CI_SERVER_FQDN/your-group/pi-action/pi@main
+    inputs:
+      provider: anthropic
+      model: claude-sonnet-4-5
+      prompt: "Review this merge request for bugs and security issues."
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+```
+
+### Manual / scheduled prompt run
+
+Trigger a pipeline manually and set an `INPUT_PROMPT` variable, or set
+`prompt_file: .gitlab/prompts/pi-assistant.md`.
+
+### Interactive `/pi` comments
+
+Comment-driven runs require the **Pi webhook bridge** (a small service you host)
+because GitLab cannot start a pipeline directly from a comment. See
+[`bridge/README.md`](./bridge/README.md).
+
+### Auth & server URL
+
+- API base URL is derived from `CI_SERVER_URL` automatically — self-managed
+  instances need no extra config.
+- All inputs are passed as component inputs / `INPUT_*` CI variables.
+
 ## Inputs
 
 | Input | Description | Required | Default |
