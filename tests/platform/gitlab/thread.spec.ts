@@ -1,0 +1,76 @@
+import { describe, expect, test, beforeEach, afterEach } from 'bun:test';
+import { resetModuleContext } from '../../../src/platform/gitlab/index';
+import {
+  getIssueOrMRThread,
+  addIssueComment,
+  createInlineComment,
+} from '../../../src/platform/gitlab/thread';
+import type { CoreAdapter } from '../../../src/types';
+
+const core: CoreAdapter = {
+  getInput: (n: string) => (n === 'gitlab_token' ? 'glpat' : ''),
+  setFailed: () => {}, setOutput: () => {}, notice: () => {},
+  debug: () => {}, info: () => {}, warning: () => {},
+};
+
+function jsonResponse(obj: unknown, status = 200): Response {
+  return new Response(JSON.stringify(obj), { status });
+}
+
+describe('gitlab thread + comments', () => {
+  const realFetch = globalThis.fetch;
+  const saved = { ...process.env };
+  beforeEach(() => {
+    resetModuleContext(core);
+    process.env = { ...saved };
+    process.env.CI_SERVER_URL = 'https://gitlab.example.com';
+    process.env.CI_PROJECT_ID = '42';
+  });
+  afterEach(() => { globalThis.fetch = realFetch; process.env = { ...saved }; });
+
+  test('getIssueOrMRThread assembles MR metadata + notes', async () => {
+    globalThis.fetch = (async (url: string) => {
+      if (url.endsWith('/merge_requests/7')) {
+        return jsonResponse({
+          iid: 7, title: 'T', description: 'D', state: 'opened',
+          author: { username: 'bob' }, created_at: 'c', updated_at: 'u',
+          source_branch: 'feat', target_branch: 'main', sha: 'abc', labels: ['x'],
+        });
+      }
+      if (url.includes('/notes')) { return jsonResponse([{ id: 1, body: 'hi', author: { username: 'bob' }, created_at: 'c' }]); }
+      if (url.includes('/discussions')) { return jsonResponse([]); }
+      return jsonResponse({});
+    }) as unknown as typeof fetch;
+
+    const thread = await getIssueOrMRThread({ pull_number: 7, is_merge_request: true });
+    expect(thread?.number).toBe(7);
+    expect(thread?.is_pull_request).toBe(true);
+    expect(thread?.head_branch).toBe('feat');
+    expect(thread?.comments[0]?.body).toBe('hi');
+  });
+
+  test('addIssueComment posts a note and returns details', async () => {
+    globalThis.fetch = (async () =>
+      jsonResponse({ id: 55 }, 201)) as unknown as typeof fetch;
+    const details = await addIssueComment({ issue_number: 9, body: 'hello' });
+    expect(details.comment_id).toBe(55);
+    expect(details.issue_number).toBe(9);
+  });
+
+  test('createInlineComment posts a diff discussion with position', async () => {
+    let captured: any;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      if (url.endsWith('/merge_requests/7')) {
+        return jsonResponse({ diff_refs: { base_sha: 'b', start_sha: 's', head_sha: 'h' } });
+      }
+      captured = JSON.parse(String(init.body));
+      return jsonResponse({ id: 'disc1', notes: [{ id: 88 }] }, 201);
+    }) as unknown as typeof fetch;
+
+    const details = await createInlineComment({ pull_number: 7, path: 'a.ts', line: 10, body: 'nit' });
+    expect(details.comment_id).toBe(88);
+    expect(captured.position.new_path).toBe('a.ts');
+    expect(captured.position.new_line).toBe(10);
+    expect(captured.position.head_sha).toBe('h');
+  });
+});
