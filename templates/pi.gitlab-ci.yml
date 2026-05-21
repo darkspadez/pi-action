@@ -54,6 +54,11 @@ spec:
 "pi-agent":
   stage: $[[ inputs.stage ]]
   image: $[[ inputs.image ]]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "trigger"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_PIPELINE_SOURCE == "schedule"
   variables:
     # Map component inputs → INPUT_* vars consumed by GitLabCoreAdapter.getInput
     INPUT_PROVIDER: "$[[ inputs.provider ]]"
