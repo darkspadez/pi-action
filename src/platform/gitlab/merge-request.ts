@@ -24,6 +24,16 @@ interface MRDeps {
   contextType: 'issue' | 'pull_request' | undefined;
 }
 
+/**
+ * Redact embedded credentials (e.g. `https://oauth2:<token>@host`) from text
+ * before it is surfaced. Git echoes the remote URL on push failures, and that
+ * error is posted back as a note via the API — where GitLab's job-log masking
+ * does NOT apply — so the token must never reach it.
+ */
+export function redactCredentials(text: string): string {
+  return text.replace(/(https?:\/\/)[^/@\s]+@/gi, '$1***@');
+}
+
 function defaultGit(args: string): string {
   const workspace = process.env.CI_PROJECT_DIR ?? process.cwd();
   try {
@@ -35,8 +45,8 @@ function defaultGit(args: string): string {
   } catch (e) {
     const err = e as NodeJS.ErrnoException & { stderr?: string; stdout?: string; status?: number };
     const detail = [err.stderr?.trim(), err.stdout?.trim()].filter(Boolean).join('\n');
-    const base = `git ${args} exited with status ${err.status ?? '?'}`;
-    throw new Error(detail ? `${base}:\n${detail}` : base);
+    const base = `git ${redactCredentials(args)} exited with status ${err.status ?? '?'}`;
+    throw new Error(detail ? `${base}:\n${redactCredentials(detail)}` : base);
   }
 }
 

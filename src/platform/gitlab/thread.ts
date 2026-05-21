@@ -219,8 +219,22 @@ export async function addIssueComment(
     throw new Error('Comment body is required and cannot be empty');
   }
 
-  // An MR is also addressable; default to issues, fall back to MR on failure.
-  // Track which kind actually accepted the note so the returned URL is correct.
+  // When commenting on the triggering issue/MR, use its known kind — issues and
+  // MRs have independent iid sequences, so probing /issues first could post to
+  // an unrelated issue that happens to share the iid with the target MR.
+  const ctxTarget = resolveTarget();
+  if (ctxTarget && ctxTarget.iid === issue_number) {
+    const note = await addNote(ctxTarget.kind, issue_number, body);
+    return {
+      comment_id: note.id,
+      issue_number,
+      url: noteUrl(ctxTarget.kind, issue_number, note.id),
+    };
+  }
+
+  // The iid differs from the current context (or there is none): the kind is
+  // unknown, so try an issue first and fall back to an MR. Track which kind
+  // accepted the note so the returned URL is correct.
   const posted = await addNote('issues', issue_number, body)
     .then(note => ({ note, kind: 'issues' as const }))
     .catch(() =>

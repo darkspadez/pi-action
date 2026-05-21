@@ -57,6 +57,26 @@ describe('gitlab thread + comments', () => {
     expect(details.issue_number).toBe(9);
   });
 
+  test('addIssueComment targets the MR (not a same-iid issue) when context is an MR', async () => {
+    // The triggering note is on MR !9; an unrelated issue #9 may also exist.
+    process.env.PI_GITLAB_EVENT = JSON.stringify({
+      object_kind: 'note',
+      object_attributes: { id: 1, note: '/pi', noteable_type: 'MergeRequest' },
+      merge_request: { iid: 9 },
+    });
+    const calledPaths: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      calledPaths.push(url);
+      return jsonResponse({ id: 55 }, 201);
+    }) as unknown as typeof fetch;
+
+    const details = await addIssueComment({ issue_number: 9, body: 'hello' });
+    expect(details.comment_id).toBe(55);
+    // Must post to the merge_requests notes endpoint, never /issues/9.
+    expect(calledPaths.some(p => p.includes('/merge_requests/9/notes'))).toBe(true);
+    expect(calledPaths.some(p => p.includes('/issues/9/notes'))).toBe(false);
+  });
+
   test('createInlineComment posts a diff discussion with position', async () => {
     let captured: any;
     globalThis.fetch = (async (url: string, init: RequestInit) => {

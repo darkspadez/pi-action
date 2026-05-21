@@ -4,6 +4,7 @@ import {
   validateCreateMRParams,
   generateMRDescription,
   createMergeRequest,
+  redactCredentials,
 } from '../../../src/platform/gitlab/merge-request';
 import type { CoreAdapter } from '../../../src/types';
 
@@ -27,6 +28,13 @@ describe('gitlab merge request', () => {
 
   test('validateCreateMRParams rejects empty title', () => {
     expect(() => validateCreateMRParams({ title: '' })).toThrow(/title is required/);
+  });
+
+  test('redactCredentials masks tokens embedded in remote URLs', () => {
+    const dirty = 'fatal: unable to push to https://oauth2:glpat-SECRET@gitlab.example.com/g/p.git';
+    const clean = redactCredentials(dirty);
+    expect(clean).not.toContain('glpat-SECRET');
+    expect(clean).toContain('https://***@gitlab.example.com');
   });
 
   test('validateCreateMRParams rejects a title longer than 255 chars', () => {
