@@ -27,4 +27,18 @@ export {
   type ListCommentsDetails,
 } from './types';
 
-export { createPlatformProvider } from './github/index';
+import { createPlatformProvider as createGithubProvider } from './github/provider';
+import type { Platform } from './detect';
+import type { CoreAdapter } from '../types';
+import type { PlatformProvider } from './types';
+
+/**
+ * Create the platform provider for the detected platform.
+ */
+export function createPlatformProvider(platform: Platform, core: CoreAdapter): PlatformProvider {
+  if (platform === 'gitlab') {
+    // Wired up in Task 1.9.
+    throw new Error('GitLab platform provider not yet implemented');
+  }
+  return createGithubProvider(core);
+}
