@@ -48,4 +48,11 @@ describe('GitLabCoreAdapter', () => {
     expect(lines.length).toBe(1);
     expect(lines[0]).toBe('RESPONSE=line1\\nline2');
   });
+
+  test('setOutput escapes backslashes before newlines', () => {
+    const core = new GitLabCoreAdapter();
+    core.setOutput('response', 'back\\slash');
+    const contents = fs.readFileSync(outFile, 'utf8');
+    expect(contents.trim()).toBe('RESPONSE=back\\\\slash');
+  });
 });

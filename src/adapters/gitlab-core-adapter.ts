@@ -11,8 +11,12 @@
 import * as fs from 'node:fs';
 import type { CoreAdapter } from '../types';
 
+function toUpperSnake(name: string): string {
+  return name.replace(/ /g, '_').toUpperCase();
+}
+
 function inputEnvName(name: string): string {
-  return `INPUT_${name.replace(/ /g, '_').toUpperCase()}`;
+  return `INPUT_${toUpperSnake(name)}`;
 }
 
 export class GitLabCoreAdapter implements CoreAdapter {
@@ -27,7 +31,7 @@ export class GitLabCoreAdapter implements CoreAdapter {
   }
 
   setOutput(name: string, value: string | number | boolean): void {
-    const key = name.replace(/ /g, '_').toUpperCase();
+    const key = toUpperSnake(name);
     // dotenv reports must be single-line KEY=value; escape newlines.
     const safe = String(value).replace(/\\/g, '\\\\').replace(/\n/g, '\\n');
     fs.appendFileSync(this.outputFile, `${key}=${safe}\n`);
