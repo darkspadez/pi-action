@@ -1,0 +1,66 @@
+import { describe, expect, test, beforeEach, afterEach } from 'bun:test';
+import { resetModuleContext } from '../../../src/platform/gitlab/index';
+import {
+  validateCreateMRParams,
+  generateMRDescription,
+  createMergeRequest,
+} from '../../../src/platform/gitlab/merge-request';
+import type { CoreAdapter } from '../../../src/types';
+
+const core: CoreAdapter = {
+  getInput: (n: string) => (n === 'gitlab_token' ? 'glpat' : ''),
+  setFailed: () => {}, setOutput: () => {}, notice: () => {},
+  debug: () => {}, info: () => {}, warning: () => {},
+};
+
+describe('gitlab merge request', () => {
+  const realFetch = globalThis.fetch;
+  const saved = { ...process.env };
+  beforeEach(() => {
+    resetModuleContext(core);
+    process.env = { ...saved };
+    process.env.CI_SERVER_URL = 'https://gitlab.example.com';
+    process.env.CI_PROJECT_ID = '42';
+    process.env.CI_DEFAULT_BRANCH = 'main';
+  });
+  afterEach(() => { globalThis.fetch = realFetch; process.env = { ...saved }; });
+
+  test('validateCreateMRParams rejects empty title', () => {
+    expect(() => validateCreateMRParams({ title: '' })).toThrow(/title is required/);
+  });
+
+  test('generateMRDescription falls back to default text', () => {
+    expect(generateMRDescription('custom', 5, 'issue')).toBe('custom');
+    expect(generateMRDescription(undefined, 5, 'issue')).toContain('Closes #5');
+  });
+
+  test('createMergeRequest dryRun does not call git or API', async () => {
+    const gitCalls: string[] = [];
+    const result = await createMergeRequest(
+      { title: 'My MR', dryRun: true },
+      { git: (a: string) => { gitCalls.push(a); return ''; }, contextIid: 5, contextType: 'issue' }
+    );
+    expect(result.details.dryRun).toBe(true);
+    expect(gitCalls.length).toBe(0);
+  });
+
+  test('createMergeRequest creates branch + posts API', async () => {
+    const gitCalls: string[] = [];
+    const fakeGit = (args: string): string => {
+      gitCalls.push(args);
+      if (args === 'branch --show-current') { return 'main'; }
+      if (args === 'status --porcelain') { return ' M file.ts'; }
+      return '';
+    };
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ iid: 31, web_url: 'https://gl/mr/31', source_branch: 'pi/issue-5-1', target_branch: 'main' }), { status: 201 })
+    ) as unknown as typeof fetch;
+
+    const result = await createMergeRequest(
+      { title: 'My MR' },
+      { git: fakeGit, contextIid: 5, contextType: 'issue' }
+    );
+    expect(result.details.pullRequestNumber).toBe(31);
+    expect(gitCalls.some(c => c.startsWith('push origin'))).toBe(true);
+  });
+});
