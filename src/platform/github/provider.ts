@@ -79,7 +79,9 @@ export function createPlatformProvider(core: CoreAdapter): PlatformProvider {
     },
 
     async deleteReaction(reaction: ReactionHandle | undefined): Promise<void> {
-      if (!reaction) return;
+      if (!reaction) {
+        return;
+      }
       await deleteReaction({ data: { id: reaction.id } } as unknown as CreateReactionType);
     },
 

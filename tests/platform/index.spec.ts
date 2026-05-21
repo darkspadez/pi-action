@@ -57,6 +57,17 @@ fs.writeFileSync(process.env.GITHUB_EVENT_PATH, JSON.stringify({}));
 
 // Import after mocks are set up
 import { createPlatformProvider } from '../../src/platform';
+import type { CoreAdapter } from '../../src/types';
+
+const testCore: CoreAdapter = {
+  getInput: () => '',
+  setFailed: () => {},
+  setOutput: () => {},
+  notice: () => {},
+  debug: () => {},
+  info: () => {},
+  warning: () => {},
+};
 
 describe('platform barrel exports', () => {
   test('exports createPlatformProvider function', () => {
@@ -64,7 +75,7 @@ describe('platform barrel exports', () => {
   });
 
   test('createPlatformProvider returns a valid provider', () => {
-    const provider = createPlatformProvider();
+    const provider = createPlatformProvider('github', testCore);
     expect(provider).toBeDefined();
     expect(typeof provider.getContext).toBe('function');
     expect(typeof provider.addReaction).toBe('function');

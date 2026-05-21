@@ -43,6 +43,8 @@ const mockPlatformProvider: PlatformProvider = {
   createFinalComment: async () => {},
   getPrompt: async () => undefined,
   getStartTime: () => undefined,
+  postInitialComment: async () => {},
+  getTemplateContext: () => ({}),
   createPullRequest: async () => ({
     content: [],
     details: {

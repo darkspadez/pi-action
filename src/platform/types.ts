@@ -14,7 +14,6 @@ import type {
   CreatePullRequestDetails,
   UpdatePullRequestParams,
   UpdatePullRequestDetails,
-  CreateReactionType,
   AddIssueCommentParams,
   AddIssueCommentDetails,
   UpdateCommentParams,

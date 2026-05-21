@@ -11,7 +11,6 @@ import { Temporal } from '@js-temporal/polyfill';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import * as github from '@actions/github';
 import { parsePromptDirectives } from './prompt-directives';
 import {
   type CommentMetadata,
@@ -22,7 +21,7 @@ import {
   type PiConfig,
   type SessionStats,
 } from './types';
-import type { CreateReactionType, PlatformProvider } from './platform';
+import type { ReactionHandle, PlatformProvider } from './platform';
 
 /**
  * Orchestrates the GitHub Action execution flow.
@@ -49,7 +48,7 @@ export class ActionOrchestrator {
     this.core.info('running action');
     const startTime = this.git.getStartTime() ?? Temporal.Now.instant();
     let config: PiConfig | undefined;
-    let reaction: CreateReactionType | undefined;
+    let reaction: ReactionHandle | undefined;
     let prompt: string | undefined;
 
     try {
@@ -280,9 +279,10 @@ export class ActionOrchestrator {
    * @throws When the file cannot be read.
    */
   private readAndRenderPromptFile(filePath: string): string {
+    const workspace = this.platformProvider.getContext().workspace;
     const workspacePath = path.isAbsolute(filePath)
       ? filePath
-      : path.join(process.env.GITHUB_WORKSPACE ?? process.cwd(), filePath);
+      : path.join(workspace, filePath);
 
     this.core.debug(`[prompt_file] reading template from ${workspacePath}`);
 
@@ -295,7 +295,7 @@ export class ActionOrchestrator {
     }
 
     const namespace: Record<string, unknown> = {
-      context: github.context,
+      context: this.platformProvider.getTemplateContext(),
       env: process.env,
     };
 
@@ -330,9 +330,10 @@ export class ActionOrchestrator {
    * ```
    */
   private async exportSessionHtml(pi: PiAgent): Promise<void> {
+    const runId = this.platformProvider.getContext().runId;
     const outputDir = path.join(
       process.env.RUNNER_TEMP ?? os.tmpdir(),
-      `pi-session-html-${process.env.GITHUB_RUN_ID ?? 'local'}`
+      `pi-session-html-${runId ?? 'local'}`
     );
     const htmlPath = path.join(outputDir, 'session.html');
 
@@ -354,7 +355,7 @@ export class ActionOrchestrator {
     body: string,
     config: PiConfig,
     startTime: Temporal.Instant,
-    reaction: CreateReactionType | undefined,
+    reaction: ReactionHandle | undefined,
     sessionStats: SessionStats | undefined,
     success: boolean,
     modelDirectiveFallback = false,
