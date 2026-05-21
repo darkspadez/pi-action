@@ -49,6 +49,14 @@ export type {
 import type { CommentMetadata } from '../types';
 
 /**
+ * Opaque, platform-neutral handle to a reaction/award-emoji that was added,
+ * carrying only what is needed to remove it later.
+ */
+export interface ReactionHandle {
+  id: number;
+}
+
+/**
  * Platform-agnostic context information extracted from the CI/CD environment.
  *
  * Abstracts the event payload, repository info, and other context needed
@@ -93,14 +101,14 @@ export interface PlatformProvider {
    *
    * @returns The reaction response, or undefined if no comment is present.
    */
-  addReaction(): Promise<CreateReactionType | undefined>;
+  addReaction(): Promise<ReactionHandle | undefined>;
 
   /**
    * Remove a previously added reaction.
    *
    * @param reaction - The reaction to remove.
    */
-  deleteReaction(reaction: CreateReactionType | undefined): Promise<void>;
+  deleteReaction(reaction: ReactionHandle | undefined): Promise<void>;
 
   /**
    * Create the final comment with optional metadata footer.
@@ -124,6 +132,18 @@ export interface PlatformProvider {
    * @returns The start instant, or undefined if unavailable.
    */
   getStartTime(): Temporal.Instant | undefined;
+
+  /**
+   * Post the initial header/progress comment before the agent runs.
+   */
+  postInitialComment(): Promise<void>;
+
+  /**
+   * Return the platform's native event context object for prompt-file
+   * templating (`{{context.*}}` placeholders). GitHub returns the
+   * `@actions/github` context; GitLab returns its CI/webhook context.
+   */
+  getTemplateContext(): Record<string, unknown>;
 
   /**
    * Create a pull request.

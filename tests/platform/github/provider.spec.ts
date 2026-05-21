@@ -50,6 +50,18 @@ mock.module('@actions/github', () => ({
   context: mockContext,
 }));
 
+import type { CoreAdapter } from '../../../src/types';
+
+const testCore: CoreAdapter = {
+  getInput: () => '',
+  setFailed: () => {},
+  setOutput: () => {},
+  notice: () => {},
+  debug: () => {},
+  info: () => {},
+  warning: () => {},
+};
+
 // Set env vars before importing modules
 process.env.INPUT_GITHUB_TOKEN = 'fake-token';
 process.env.GITHUB_REPOSITORY = 'test-owner/test-repo';
@@ -62,7 +74,7 @@ import { createPlatformProvider } from '../../../src/platform/github/provider';
 
 describe('createPlatformProvider', () => {
   test('returns a PlatformProvider', () => {
-    const provider = createPlatformProvider();
+    const provider = createPlatformProvider(testCore);
     expect(provider).toBeDefined();
     expect(typeof provider.addReaction).toBe('function');
     expect(typeof provider.deleteReaction).toBe('function');
@@ -76,7 +88,7 @@ describe('createPlatformProvider', () => {
 
   test('returns a valid context via getContext', () => {
     process.env.GITHUB_SERVER_URL = 'https://github.com';
-    const provider = createPlatformProvider();
+    const provider = createPlatformProvider(testCore);
     const ctx = provider.getContext();
     expect(ctx.repo.owner).toBe('test-owner');
     expect(ctx.repo.repo).toBe('test-repo');
@@ -87,11 +99,13 @@ describe('createPlatformProvider', () => {
 describe('PlatformProvider interface compliance', () => {
   test('provider implements all required methods', () => {
     process.env.GITHUB_SERVER_URL = 'https://github.com';
-    const provider = createPlatformProvider();
+    const provider = createPlatformProvider(testCore);
 
     const requiredMethods: (keyof PlatformProvider)[] = [
       'addReaction',
       'deleteReaction',
+      'postInitialComment',
+      'getTemplateContext',
       'createFinalComment',
       'getPrompt',
       'getStartTime',

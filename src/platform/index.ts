@@ -7,6 +7,7 @@
 export {
   type PlatformContext,
   type PlatformProvider,
+  type ReactionHandle,
   type IssueOrPRThread,
   type ThreadComment,
   type ReviewComment,

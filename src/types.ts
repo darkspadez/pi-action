@@ -6,7 +6,7 @@
  */
 
 import type { Temporal } from '@js-temporal/polyfill';
-import type { CreateReactionType, PlatformProvider } from './platform';
+import type { ReactionHandle, PlatformProvider } from './platform';
 
 /**
  * Adapter interface for @actions/core operations.
@@ -38,9 +38,9 @@ export interface CoreAdapter {
  */
 export interface GitAdapter {
   /** Add an "eyes" reaction to the triggering comment. */
-  addReaction(): Promise<CreateReactionType | undefined>;
+  addReaction(): Promise<ReactionHandle | undefined>;
   /** Remove a previously added reaction. */
-  deleteReaction(reaction: CreateReactionType | undefined): Promise<void>;
+  deleteReaction(reaction: ReactionHandle | undefined): Promise<void>;
   /** Post the initial header comment before the agent runs. */
   postInitialComment(): Promise<void>;
   /** Create the final comment with optional metadata. */

@@ -7,6 +7,7 @@
  */
 
 import { context } from '@actions/github';
+import { setCoreAdapter, postInitialComment } from './index';
 import { addReaction, deleteReaction } from './reactions';
 import { createFinalComment } from './comments';
 import { getPrompt, getStartTimeFromContext } from './context';
@@ -23,7 +24,9 @@ import {
 import { MAX_DIFF_LINES } from './constants';
 import type { Temporal } from '@js-temporal/polyfill';
 import type { PlatformProvider, PlatformContext } from '../types';
+import type { ReactionHandle } from '../types';
 import type { CommentMetadata } from '../../types';
+import type { CoreAdapter } from '../../types';
 import type { CreateReactionType } from './reactions';
 import type { IssueOrPRThread, GetIssueOrPRThreadParams } from './types';
 import type { CreatePullRequestParams, CreatePullRequestDetails } from './tools/pull-request';
@@ -48,9 +51,11 @@ import type {
  * Uses the standard GitHub Actions CI/CD environment variables
  * (GITHUB_* env vars) for context extraction.
  *
+ * @param core - The CoreAdapter used for logging within the github module.
  * @returns A PlatformProvider instance.
  */
-export function createPlatformProvider(): PlatformProvider {
+export function createPlatformProvider(core: CoreAdapter): PlatformProvider {
+  setCoreAdapter(core);
   return {
     getContext(): PlatformContext {
       return {
@@ -64,12 +69,22 @@ export function createPlatformProvider(): PlatformProvider {
       };
     },
 
-    async addReaction(): Promise<CreateReactionType | undefined> {
-      return addReaction();
+    getTemplateContext(): Record<string, unknown> {
+      return context as unknown as Record<string, unknown>;
     },
 
-    async deleteReaction(reaction: CreateReactionType | undefined): Promise<void> {
-      await deleteReaction(reaction);
+    async addReaction(): Promise<ReactionHandle | undefined> {
+      const r = await addReaction();
+      return r ? { id: r.data.id } : undefined;
+    },
+
+    async deleteReaction(reaction: ReactionHandle | undefined): Promise<void> {
+      if (!reaction) return;
+      await deleteReaction({ data: { id: reaction.id } } as unknown as CreateReactionType);
+    },
+
+    async postInitialComment(): Promise<void> {
+      await postInitialComment();
     },
 
     async createFinalComment(body: string, metadata: CommentMetadata): Promise<void> {
