@@ -29,6 +29,14 @@ docker run -d -p 8080:8080 \
   pi-bridge
 ```
 
+Optional environment variables (shown with their defaults):
+
+```bash
+  -e PI_MIN_ACCESS_LEVEL=30      # minimum GitLab access level allowed to trigger (30 = Developer)
+  -e PI_POST_PLACEHOLDER=true    # set to "false" to skip posting the "working on it" note
+  -e PORT=8080                   # listen port (match your -p mapping)
+```
+
 Health check: `GET /health` → `ok`.
 
 ## 4. Configure the project webhook
