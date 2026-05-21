@@ -1,0 +1,96 @@
+# templates/pi.gitlab-ci.yml
+#
+# Pi coding agent — GitLab CI/CD component.
+#
+# Usage (non-interactive, e.g. review every MR):
+#
+#   include:
+#     - component: $CI_SERVER_FQDN/your-group/pi-action/pi@main
+#       inputs:
+#         provider: anthropic
+#         model: claude-sonnet-4-5
+#
+# Required CI/CD variables (Settings → CI/CD → Variables):
+#   GITLAB_PAT   — Project/Personal Access Token with `api` scope (masked)
+#   LLM_API_KEY  — provider API key (masked)
+#
+spec:
+  inputs:
+    stage:
+      default: test
+    provider:
+      description: LLM provider (anthropic, openai, google, openrouter, ...)
+    model:
+      description: Model id (e.g. claude-sonnet-4-5)
+    trigger:
+      default: "/pi"
+    base_url:
+      default: ""
+    thinking_level:
+      default: "off"
+    prompt:
+      default: ""
+    prompt_file:
+      default: ""
+    extensions:
+      default: ""
+    load_builtin_extensions:
+      default: "true"
+    export_session_html:
+      default: "false"
+    suppress_final_comment:
+      default: "false"
+    retries:
+      default: "3"
+    pi_action_repo:
+      description: Git URL of the pi-action repo reachable from the runner
+      default: "https://github.com/mcowger/pi-action.git"
+    pi_action_ref:
+      default: "main"
+    image:
+      default: "oven/bun:1"
+---
+
+"pi-agent":
+  stage: $[[ inputs.stage ]]
+  image: $[[ inputs.image ]]
+  variables:
+    # Map component inputs → INPUT_* vars consumed by GitLabCoreAdapter.getInput
+    INPUT_PROVIDER: "$[[ inputs.provider ]]"
+    INPUT_MODEL: "$[[ inputs.model ]]"
+    INPUT_TRIGGER: "$[[ inputs.trigger ]]"
+    INPUT_BASE_URL: "$[[ inputs.base_url ]]"
+    INPUT_THINKING_LEVEL: "$[[ inputs.thinking_level ]]"
+    INPUT_PROMPT: "$[[ inputs.prompt ]]"
+    INPUT_PROMPT_FILE: "$[[ inputs.prompt_file ]]"
+    INPUT_EXTENSIONS: "$[[ inputs.extensions ]]"
+    INPUT_LOAD_BUILTIN_EXTENSIONS: "$[[ inputs.load_builtin_extensions ]]"
+    INPUT_EXPORT_SESSION_HTML: "$[[ inputs.export_session_html ]]"
+    INPUT_SUPPRESS_FINAL_COMMENT: "$[[ inputs.suppress_final_comment ]]"
+    INPUT_RETRIES: "$[[ inputs.retries ]]"
+    # Secrets come from project CI/CD variables:
+    INPUT_TOKEN: "$LLM_API_KEY"
+    INPUT_GITLAB_TOKEN: "$GITLAB_PAT"
+    PI_OUTPUT_FILE: "pi.env"
+    GIT_STRATEGY: clone
+    GIT_DEPTH: "0"
+  before_script:
+    - apt-get update -y >/dev/null 2>&1 || true
+    - command -v git >/dev/null || (apt-get install -y git >/dev/null)
+    - git config --global user.email "pi-agent@noreply.${CI_SERVER_HOST}"
+    - git config --global user.name "Pi Agent"
+    # Authenticated push URL using the PAT (so create/update MR can push).
+    - git remote set-url origin "https://oauth2:${GITLAB_PAT}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+    - git clone --depth 1 --branch "$[[ inputs.pi_action_ref ]]" "$[[ inputs.pi_action_repo ]]" /opt/pi-action
+    - (cd /opt/pi-action && bun install --frozen-lockfile)
+  script:
+    - cd "$CI_PROJECT_DIR"
+    - bun run /opt/pi-action/src/run.ts
+  after_script:
+    - 'echo "Pi outputs:"; cat pi.env 2>/dev/null || true'
+  artifacts:
+    when: always
+    reports:
+      dotenv: pi.env
+    paths:
+      - pi.env
