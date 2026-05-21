@@ -41,7 +41,7 @@ process.env.INPUT_MAX_COMMENTS = '100';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore TS1309 -- Top-level await not supported in CommonJS, but Bun test runner handles it
 const { Agent } = await import('../../src/pi/agent.js');
-// @ts-ignore TS1309 -- Top-level await not supported in CommonJS, but Bun test runner handles it
+// @ts-expect-error TS1309 -- Top-level await not supported in CommonJS, but Bun test runner handles it
 const { AuthStorage } = await import('@earendil-works/pi-coding-agent');
 
 // Create a mock CoreAdapter for tests
