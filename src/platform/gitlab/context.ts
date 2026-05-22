@@ -143,5 +143,10 @@ export function getTriggeringNoteBody(): string | undefined {
   if (!note) {
     return undefined;
   }
-  return note.replace(getTrigger(), '').trim();
+  // Strip the trigger only when it is the leading token, so an in-body mention
+  // of the trigger phrase is preserved.
+  const trigger = getTrigger();
+  const trimmed = note.trimStart();
+  const stripped = trimmed.startsWith(trigger) ? trimmed.slice(trigger.length) : trimmed;
+  return stripped.trim();
 }

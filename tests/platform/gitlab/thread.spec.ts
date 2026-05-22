@@ -77,6 +77,19 @@ describe('gitlab thread + comments', () => {
     expect(calledPaths.some(p => p.includes('/issues/9/notes'))).toBe(false);
   });
 
+  test('addIssueComment rethrows a non-404 issues error instead of falling back to MR', async () => {
+    // No context (no PI_GITLAB_EVENT, no CI_MERGE_REQUEST_IID) → probe path.
+    const calledPaths: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      calledPaths.push(url);
+      return new Response('forbidden', { status: 403 });
+    }) as unknown as typeof fetch;
+
+    await expect(addIssueComment({ issue_number: 9, body: 'hi' })).rejects.toThrow(/403/);
+    // Must NOT have fallen back to the merge_requests endpoint on a 403.
+    expect(calledPaths.some(p => p.includes('/merge_requests/9/notes'))).toBe(false);
+  });
+
   test('createInlineComment posts a diff discussion with position', async () => {
     let captured: any;
     globalThis.fetch = (async (url: string, init: RequestInit) => {

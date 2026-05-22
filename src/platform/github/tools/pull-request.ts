@@ -8,7 +8,7 @@
 import * as core from '@actions/core';
 import * as github from '@actions/github';
 import { Temporal } from '@js-temporal/polyfill';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { getOctokit } from '../octokit';
 import { BRANCH_PREFIX, MAX_TITLE_LENGTH } from '../constants';
 import { getContextType } from '../context-utils';
@@ -94,10 +94,12 @@ export function validateCreatePullRequestParams(params: CreatePullRequestParams)
  * the calling tool — and the agent reading its output — can see exactly
  * what went wrong (pre-commit hook output, push rejection, etc.).
  */
-function git(args: string): string {
+function git(args: string[]): string {
   const workspace = process.env.GITHUB_WORKSPACE ?? process.cwd();
   try {
-    return execSync(`git -C "${workspace}" ${args}`, {
+    // execFileSync (no shell) so agent-controlled values (titles, branches)
+    // can never be interpreted as shell syntax.
+    return execFileSync('git', ['-C', workspace, ...args], {
       encoding: 'utf-8',
       timeout: 60_000,
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -108,7 +110,7 @@ function git(args: string): string {
     const stdout = err.stdout?.trim();
     const status = err.status ?? '?';
     const detail = [stderr, stdout].filter(Boolean).join('\n');
-    const base = `git ${args} exited with status ${status}`;
+    const base = `git ${args.join(' ')} exited with status ${status}`;
     throw new Error(detail ? `${base}:\n${detail}` : base);
   }
 }
@@ -121,14 +123,14 @@ function git(args: string): string {
  * the base branch or is at/behind base.
  */
 function detectExistingBranchWithCommits(baseBranch: string): string | undefined {
-  const currentBranch = git(`branch --show-current`);
+  const currentBranch = git(['branch', '--show-current']);
   if (!currentBranch || currentBranch === baseBranch) {
     return undefined;
   }
 
   // Check if there are commits on the current branch not reachable from base
   try {
-    const revCount = git(`rev-list --count ${baseBranch}..HEAD`);
+    const revCount = git(['rev-list', '--count', `${baseBranch}..HEAD`]);
     if (parseInt(revCount, 10) > 0) {
       core.info(`Detected existing branch '${currentBranch}' with ${revCount} commit(s) ahead of '${baseBranch}'`);
       return currentBranch;
@@ -192,28 +194,28 @@ export async function createPullRequest(
       core.info(`Using existing branch '${head}' that is ahead of '${baseBranch}'`);
 
       // Stage any additional uncommitted changes on top of the existing commits
-      git(`add -A`);
-      if (git(`status --porcelain`)) {
-        git(`commit -m "${params.title.replace(/"/g, '\\"')}"`);
+      git(['add', '-A']);
+      if (git(['status', '--porcelain'])) {
+        git(['commit', '-m', params.title]);
       }
     } else {
       // ── Scenario B: create a new branch from base ────────────────────
       head = generatedHead;
-      git(`checkout ${baseBranch}`);
-      git(`checkout -b ${head}`);
+      git(['checkout', baseBranch]);
+      git(['checkout', '-b', head]);
 
       // Stage and verify there's something to commit
-      git(`add -A`);
-      if (!git(`status --porcelain`)) {
+      git(['add', '-A']);
+      if (!git(['status', '--porcelain'])) {
         throw new Error(
           'No changes detected. Please add new files and/or make your changes before creating a pull request.'
         );
       }
 
-      git(`commit -m "${params.title.replace(/"/g, '\\"')}"`);
+      git(['commit', '-m', params.title]);
     }
 
-    git(`push origin ${head}`);
+    git(['push', 'origin', head]);
 
     // Create PR via API
     const { owner, repo } = github.context.repo;

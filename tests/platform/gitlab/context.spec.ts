@@ -5,6 +5,7 @@ import {
   getNoteableIid,
   isMergeRequestContext,
   parseEvent,
+  getTriggeringNoteBody,
 } from '../../../src/platform/gitlab/context';
 import type { CoreAdapter } from '../../../src/types';
 
@@ -31,6 +32,22 @@ describe('gitlab context', () => {
   });
   afterEach(() => {
     process.env = { ...saved };
+  });
+
+  test('getTriggeringNoteBody strips only a leading trigger, preserving in-body mentions', () => {
+    process.env.PI_GITLAB_EVENT = JSON.stringify({
+      object_kind: 'note',
+      object_attributes: { note: '/pi fix the /pi typo', noteable_type: 'Issue' },
+      issue: { iid: 1 },
+    });
+    expect(getTriggeringNoteBody()).toBe('fix the /pi typo');
+
+    process.env.PI_GITLAB_EVENT = JSON.stringify({
+      object_kind: 'note',
+      object_attributes: { note: 'please /pi do X', noteable_type: 'Issue' },
+      issue: { iid: 1 },
+    });
+    expect(getTriggeringNoteBody()).toBe('please /pi do X');
   });
 
   test('buildContext from MR pipeline vars', () => {

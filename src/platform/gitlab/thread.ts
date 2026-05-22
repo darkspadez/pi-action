@@ -2,11 +2,11 @@
  * @file GitLab thread fetch and comment operations (notes + diff discussions).
  */
 
-import { gitlabRequest } from './api';
+import { gitlabRequest, GitLabApiError } from './api';
 import { getCoreAdapter } from './index';
 import { addNote, updateNote, listNotes, noteablePath, prependHeader } from './comments';
 import { parseEvent, isMergeRequestContext, getNoteableIid, buildContext } from './context';
-import { MAX_COMMENTS } from './constants';
+import { MAX_COMMENTS, MAX_REVIEW_COMMENTS } from './constants';
 import type {
   IssueOrPRThread,
   ReviewComment,
@@ -112,31 +112,43 @@ function resolveTarget(
   return undefined;
 }
 
-/** Fetch inline diff notes from MR discussions. */
+/** Fetch inline diff notes from MR discussions (paginated). */
 async function fetchDiffDiscussions(mrIid: number): Promise<ReviewComment[]> {
   const out: ReviewComment[] = [];
+  const perPage = 100;
+  let page = 1;
   try {
-    const discussions = await gitlabRequest<GitLabDiscussion[]>(
-      'GET',
-      `${noteablePath('merge_requests', mrIid)}/discussions`,
-      { query: { per_page: 100 } }
-    );
-    for (const d of discussions) {
-      for (const n of d.notes) {
-        if (!n.position) {
-          continue;
-        }
-        out.push({
-          id: n.id,
-          path: n.position.new_path ?? '',
-          line: n.position.new_line ?? n.position.old_line ?? null,
-          side: n.position.new_line !== null && n.position.new_line !== undefined ? 'RIGHT' : 'LEFT',
-          author: n.author?.username ?? 'unknown',
-          author_type: n.author?.bot ? 'bot' : 'user',
-          created_at: n.created_at,
-          body: n.body,
-        });
+    while (out.length < MAX_REVIEW_COMMENTS) {
+      const discussions = await gitlabRequest<GitLabDiscussion[]>(
+        'GET',
+        `${noteablePath('merge_requests', mrIid)}/discussions`,
+        { query: { per_page: perPage, page } }
+      );
+      if (discussions.length === 0) {
+        break;
       }
+      for (const d of discussions) {
+        for (const n of d.notes) {
+          if (!n.position) {
+            continue;
+          }
+          out.push({
+            id: n.id,
+            path: n.position.new_path ?? '',
+            line: n.position.new_line ?? n.position.old_line ?? null,
+            side:
+              n.position.new_line !== null && n.position.new_line !== undefined ? 'RIGHT' : 'LEFT',
+            author: n.author?.username ?? 'unknown',
+            author_type: n.author?.bot ? 'bot' : 'user',
+            created_at: n.created_at,
+            body: n.body,
+          });
+        }
+      }
+      if (discussions.length < perPage) {
+        break;
+      }
+      page++;
     }
   } catch {
     /* best-effort */
@@ -233,16 +245,19 @@ export async function addIssueComment(
   }
 
   // The iid differs from the current context (or there is none): the kind is
-  // unknown, so try an issue first and fall back to an MR. Track which kind
-  // accepted the note so the returned URL is correct.
+  // unknown, so try an issue first and fall back to an MR only when the issue
+  // genuinely does not exist (404). Other errors (auth, network) must propagate.
   const posted = await addNote('issues', issue_number, body)
     .then(note => ({ note, kind: 'issues' as const }))
-    .catch(() =>
-      addNote('merge_requests', issue_number, body).then(note => ({
-        note,
-        kind: 'merge_requests' as const,
-      }))
-    );
+    .catch((err: unknown) => {
+      if (err instanceof GitLabApiError && err.status === 404) {
+        return addNote('merge_requests', issue_number, body).then(note => ({
+          note,
+          kind: 'merge_requests' as const,
+        }));
+      }
+      throw err;
+    });
   return {
     comment_id: posted.note.id,
     issue_number,

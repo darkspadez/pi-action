@@ -7,6 +7,17 @@
 
 import { getCoreAdapter } from './index';
 
+/** Error carrying the HTTP status so callers can branch on it (e.g. 404). */
+export class GitLabApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number
+  ) {
+    super(message);
+    this.name = 'GitLabApiError';
+  }
+}
+
 export function apiBase(): string {
   const server = process.env.CI_SERVER_URL ?? 'https://gitlab.com';
   return `${server.replace(/\/$/, '')}/api/v4`;
@@ -87,9 +98,20 @@ export async function gitlabRequestWithHeaders<T = unknown>(
   const response = await fetch(url, { method, headers, body });
   if (!response.ok) {
     const text = await response.text().catch(() => '');
-    throw new Error(`GitLab API ${method} ${path} failed: ${response.status} ${text}`);
+    throw new GitLabApiError(
+      `GitLab API ${method} ${path} failed: ${response.status} ${text}`,
+      response.status
+    );
   }
 
-  const data = (opts.raw ? await response.text() : await response.json()) as T;
+  if (opts.raw) {
+    return { data: (await response.text()) as T, response };
+  }
+
+  // Successful responses with no body (e.g. 204 from DELETE) must not be
+  // parsed as JSON — that throws. Return undefined for the empty-body case.
+  const isEmpty =
+    response.status === 204 || response.headers.get('content-length') === '0';
+  const data = (isEmpty ? undefined : await response.json()) as T;
   return { data, response };
 }

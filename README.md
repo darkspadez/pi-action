@@ -274,8 +274,15 @@ workflow:
 
 ### Manual / scheduled prompt run
 
-Trigger a pipeline manually and set an `INPUT_PROMPT` variable, or set
-`prompt_file: .gitlab/prompts/pi-assistant.md`.
+Trigger a pipeline manually (or on a schedule) and set an `INPUT_PROMPT`
+variable with a self-contained instruction, e.g. `"Review the latest changes
+for security issues."`
+
+Note: `.gitlab/prompts/pi-assistant.md` is written for the **interactive `/pi`
+webhook flow** — it references the triggering note and `PI_INITIAL_NOTE_ID`,
+which are absent on manual/scheduled runs. For those, use `INPUT_PROMPT` (or a
+separate prompt file that does not reference `context.payload.object_attributes.note`
+or `PI_INITIAL_NOTE_ID`).
 
 ### Interactive `/pi` comments
 

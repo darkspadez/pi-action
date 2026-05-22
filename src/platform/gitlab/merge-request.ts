@@ -3,7 +3,7 @@
  */
 
 import { Temporal } from '@js-temporal/polyfill';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { gitlabRequest, projectId } from './api';
 import { getCoreAdapter } from './index';
 import { BRANCH_PREFIX, MAX_TITLE_LENGTH } from './constants';
@@ -16,7 +16,7 @@ import type {
   UpdatePullRequestDetails,
 } from '../github/tools/pull-request-update';
 
-type GitRunner = (args: string) => string;
+type GitRunner = (args: string[]) => string;
 
 interface MRDeps {
   git: GitRunner;
@@ -34,10 +34,12 @@ export function redactCredentials(text: string): string {
   return text.replace(/(https?:\/\/)[^/@\s]+@/gi, '$1***@');
 }
 
-function defaultGit(args: string): string {
+function defaultGit(args: string[]): string {
   const workspace = process.env.CI_PROJECT_DIR ?? process.cwd();
   try {
-    return execSync(`git -C "${workspace}" ${args}`, {
+    // execFileSync (no shell) so agent-controlled values (titles, branches)
+    // can never be interpreted as shell syntax.
+    return execFileSync('git', ['-C', workspace, ...args], {
       encoding: 'utf-8',
       timeout: 60_000,
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -45,7 +47,7 @@ function defaultGit(args: string): string {
   } catch (e) {
     const err = e as NodeJS.ErrnoException & { stderr?: string; stdout?: string; status?: number };
     const detail = [err.stderr?.trim(), err.stdout?.trim()].filter(Boolean).join('\n');
-    const base = `git ${redactCredentials(args)} exited with status ${err.status ?? '?'}`;
+    const base = `git ${redactCredentials(args.join(' '))} exited with status ${err.status ?? '?'}`;
     throw new Error(detail ? `${base}:\n${redactCredentials(detail)}` : base);
   }
 }
@@ -57,7 +59,7 @@ function defaultGit(args: string): string {
  */
 function commitsAhead(git: GitRunner, base: string): number {
   try {
-    return parseInt(git(`rev-list --count ${base}..HEAD`) || '0', 10) || 0;
+    return parseInt(git(['rev-list', '--count', `${base}..HEAD`]) || '0', 10) || 0;
   } catch {
     return 0;
   }
@@ -138,25 +140,25 @@ export async function createMergeRequest(
   }
 
   // Determine head branch: reuse current branch if ahead of base, else create.
-  const current = git('branch --show-current');
+  const current = git(['branch', '--show-current']);
   let head: string;
   if (current && current !== base && commitsAhead(git, base) > 0) {
     head = current;
-    git('add -A');
-    if (git('status --porcelain')) {
-      git(`commit -m "${params.title.replace(/"/g, '\\"')}"`);
+    git(['add', '-A']);
+    if (git(['status', '--porcelain'])) {
+      git(['commit', '-m', params.title]);
     }
   } else {
     head = generatedHead;
-    git(`checkout ${base}`);
-    git(`checkout -b ${head}`);
-    git('add -A');
-    if (!git('status --porcelain')) {
+    git(['checkout', base]);
+    git(['checkout', '-b', head]);
+    git(['add', '-A']);
+    if (!git(['status', '--porcelain'])) {
       throw new Error('No changes detected. Make changes before creating a merge request.');
     }
-    git(`commit -m "${params.title.replace(/"/g, '\\"')}"`);
+    git(['commit', '-m', params.title]);
   }
-  git(`push origin ${head}`);
+  git(['push', 'origin', head]);
 
   const mr = await gitlabRequest<MRApiResponse>('POST', `/projects/${projectId()}/merge_requests`, {
     body: {
@@ -212,14 +214,14 @@ export async function updateMergeRequest(
     };
   }
 
-  git(`checkout ${head}`);
-  git('add -A');
+  git(['checkout', head]);
+  git(['add', '-A']);
   let commitSha: string | undefined;
-  if (git('status --porcelain')) {
+  if (git(['status', '--porcelain'])) {
     const msg = params.message ?? `Update MR !${iid}: changes by pi coding agent`;
-    git(`commit -m "${msg.replace(/"/g, '\\"')}"`);
-    git(`push origin ${head}`);
-    commitSha = git('rev-parse HEAD');
+    git(['commit', '-m', msg]);
+    git(['push', 'origin', head]);
+    commitSha = git(['rev-parse', 'HEAD']);
   }
 
   let titleUpdated = false;

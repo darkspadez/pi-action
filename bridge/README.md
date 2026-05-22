@@ -18,6 +18,9 @@ note. Save as `GITLAB_PAT`.
 
 ## 3. Run the bridge
 
+Build from the **repository root** (the `.` build context) so the Dockerfile's
+`COPY bridge/...` paths resolve:
+
 ```bash
 docker build -f bridge/Dockerfile -t pi-bridge .
 docker run -d -p 8080:8080 \

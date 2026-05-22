@@ -13,8 +13,9 @@ The issue/MR description and thread are background context — they are NOT addi
 3. Update the TODO after meaningful progress
 
 ## Progress note
-A progress note has been posted for you: note ID **{{env.PI_INITIAL_NOTE_ID}}**.
-Use `update_comment` on that ID for ALL updates — do NOT use `add_issue_comment`.
+A progress note may already exist: note ID **{{env.PI_INITIAL_NOTE_ID}}**.
+- If that ID is a real number, use `update_comment` on it for ALL updates — do NOT use `add_issue_comment`.
+- If it is empty or still shows the literal `{{env.PI_INITIAL_NOTE_ID}}` (no progress note was pre-posted), first call `add_issue_comment` once to create your progress note, remember the comment ID it returns, and then use `update_comment` with that ID for every subsequent update.
 
 ## CRITICAL: Determine context BEFORE planning
 This trigger fires for notes on **both issues and merge requests**.

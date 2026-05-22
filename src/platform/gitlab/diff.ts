@@ -43,18 +43,40 @@ export function changesToUnifiedDiff(changes: GitLabChange[], ignoreFiles?: stri
   return blocks.join('');
 }
 
-/** Fetch and assemble the MR diff, truncating to maxDiffLines. */
+/**
+ * Fetch and assemble the MR diff, truncating to maxDiffLines.
+ *
+ * Uses the paginated `/merge_requests/:iid/diffs` endpoint (requires GitLab
+ * 15.7+), which returns the per-file diff objects directly as an array — unlike
+ * the deprecated, unpaginated `/changes` endpoint that wrapped them in `{ changes }`.
+ */
 export async function fetchMRDiff(
   mrIid: number,
   maxDiffLines: number = MAX_DIFF_LINES,
   ignoreFiles?: string[]
 ): Promise<string> {
   try {
-    const data = await gitlabRequest<{ changes: GitLabChange[] }>(
-      'GET',
-      `/projects/${projectId()}/merge_requests/${mrIid}/changes`
-    );
-    let diff = changesToUnifiedDiff(data.changes ?? [], ignoreFiles);
+    const changes: GitLabChange[] = [];
+    const perPage = 100;
+    let page = 1;
+    // Page through all diffs (bounded by the MR file count; safety cap on pages).
+    while (page <= 100) {
+      const pageChanges = await gitlabRequest<GitLabChange[]>(
+        'GET',
+        `/projects/${projectId()}/merge_requests/${mrIid}/diffs`,
+        { query: { per_page: perPage, page } }
+      );
+      if (!pageChanges || pageChanges.length === 0) {
+        break;
+      }
+      changes.push(...pageChanges);
+      if (pageChanges.length < perPage) {
+        break;
+      }
+      page++;
+    }
+
+    let diff = changesToUnifiedDiff(changes, ignoreFiles);
     if (!diff) {
       return '';
     }

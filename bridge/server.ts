@@ -8,6 +8,11 @@
 
 import { shouldTrigger, buildTriggerForm, isMergeRequest, type NoteHook } from './handler.js';
 
+/** Per-request timeout (ms) for outbound GitLab API calls. */
+const REQUEST_TIMEOUT_MS = 10_000;
+/** Safe default when PI_MIN_ACCESS_LEVEL is unset or malformed (Developer). */
+const DEFAULT_MIN_ACCESS_LEVEL = 30;
+
 export interface BridgeConfig {
   webhookSecret: string;
   triggerToken: string;
@@ -36,7 +41,10 @@ export function createGitLabClient(serverUrl: string, pat: string): GitLabClient
   const headers = { 'PRIVATE-TOKEN': pat };
   return {
     async getAccessLevel(projectId, userId) {
-      const res = await fetch(`${base}/projects/${projectId}/members/all/${userId}`, { headers });
+      const res = await fetch(`${base}/projects/${projectId}/members/all/${userId}`, {
+        headers,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
       if (res.status === 404) {
         return 0;
       }
@@ -51,6 +59,7 @@ export function createGitLabClient(serverUrl: string, pat: string): GitLabClient
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({ body }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       if (!res.ok) {
         throw new Error(`postNote failed: ${res.status}`);
@@ -61,6 +70,7 @@ export function createGitLabClient(serverUrl: string, pat: string): GitLabClient
       const res = await fetch(`${base}/projects/${projectId}/trigger/pipeline`, {
         method: 'POST',
         body: form,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       if (!res.ok) {
         throw new Error(`trigger failed: ${res.status} ${await res.text()}`);
@@ -104,27 +114,36 @@ export async function handleRequest(
     return new Response('missing project/user/iid', { status: 400 });
   }
 
-  const level = await client.getAccessLevel(projectId, userId);
-  if (level < config.minAccessLevel) {
-    return new Response(`insufficient access (${level})`, { status: 403 });
-  }
+  try {
+    const level = await client.getAccessLevel(projectId, userId);
+    if (level < config.minAccessLevel) {
+      return new Response(`insufficient access (${level})`, { status: 403 });
+    }
 
-  let initialNoteId: number | undefined;
-  if (config.postPlaceholder) {
-    const kind = isMergeRequest(hook) ? 'merge_requests' : 'issues';
-    const note = await client.postNote(projectId, kind, iid, '🤖 **Pi is working on it...**');
-    initialNoteId = note.id;
-  }
+    let initialNoteId: number | undefined;
+    if (config.postPlaceholder) {
+      const kind = isMergeRequest(hook) ? 'merge_requests' : 'issues';
+      const note = await client.postNote(projectId, kind, iid, '🤖 **Pi is working on it...**');
+      initialNoteId = note.id;
+    }
 
-  const form = buildTriggerForm(hook, {
-    token: config.triggerToken,
-    ...(initialNoteId !== undefined ? { initialNoteId } : {}),
-  });
-  const pipeline = await client.triggerPipeline(projectId, form);
-  return new Response(JSON.stringify({ triggered: true, pipeline: pipeline.web_url }), {
-    status: 201,
-    headers: { 'Content-Type': 'application/json' },
-  });
+    const form = buildTriggerForm(hook, {
+      token: config.triggerToken,
+      ...(initialNoteId !== undefined ? { initialNoteId } : {}),
+    });
+    const pipeline = await client.triggerPipeline(projectId, form);
+    return new Response(JSON.stringify({ triggered: true, pipeline: pipeline.web_url }), {
+      status: 201,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    console.error(`[bridge] GitLab API call failed`, { projectId, userId, iid, message });
+    return new Response(JSON.stringify({ error: 'upstream GitLab API error' }), {
+      status: 502,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
 }
 
 /** Bootstrap config from environment when run directly. */
@@ -136,11 +155,17 @@ export function loadConfig(): BridgeConfig {
     }
     return v;
   };
+  // Fall back to a safe default on a malformed value: a NaN minAccessLevel makes
+  // `level < NaN` always false, which would silently disable the access gate.
+  const parsedLevel = parseInt(process.env.PI_MIN_ACCESS_LEVEL ?? '', 10);
+  const minAccessLevel =
+    Number.isNaN(parsedLevel) || parsedLevel < 0 ? DEFAULT_MIN_ACCESS_LEVEL : parsedLevel;
+
   return {
     webhookSecret: required('PI_WEBHOOK_SECRET'),
     triggerToken: required('PI_TRIGGER_TOKEN'),
     trigger: process.env.PI_TRIGGER ?? '/pi',
-    minAccessLevel: parseInt(process.env.PI_MIN_ACCESS_LEVEL ?? '30', 10),
+    minAccessLevel,
     postPlaceholder: process.env.PI_POST_PLACEHOLDER !== 'false',
   };
 }

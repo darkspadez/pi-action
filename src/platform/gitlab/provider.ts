@@ -9,6 +9,8 @@ import {
   getStartTimeFromContext,
   getIssueOrMRContext,
   getTriggeringNoteBody,
+  parseEvent,
+  isMergeRequestContext,
 } from './context';
 import {
   addReaction,
@@ -113,7 +115,11 @@ export function createPlatformProvider(core: CoreAdapter): PlatformProvider {
       params: CreatePullRequestParams
     ): Promise<{ content: { type: 'text'; text: string }[]; details: CreatePullRequestDetails }> {
       const ctx = buildContext();
-      const contextType = ctx.eventName === 'merge_request' ? 'pull_request' : 'issue';
+      // For a `/pi` note the eventName is 'note', so detect MR vs issue from the
+      // webhook payload; fall back to the CI eventName for non-interactive runs.
+      const ev = parseEvent();
+      const isMR = ev ? isMergeRequestContext(ev) : ctx.eventName === 'merge_request';
+      const contextType = isMR ? 'pull_request' : 'issue';
       return createMergeRequest(params, {
         contextIid: ctx.issue.number || undefined,
         contextType,

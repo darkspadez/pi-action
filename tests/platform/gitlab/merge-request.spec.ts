@@ -49,21 +49,21 @@ describe('gitlab merge request', () => {
   });
 
   test('createMergeRequest dryRun does not call git or API', async () => {
-    const gitCalls: string[] = [];
+    const gitCalls: string[][] = [];
     const result = await createMergeRequest(
       { title: 'My MR', dryRun: true },
-      { git: (a: string) => { gitCalls.push(a); return ''; }, contextIid: 5, contextType: 'issue' }
+      { git: (a: string[]) => { gitCalls.push(a); return ''; }, contextIid: 5, contextType: 'issue' }
     );
     expect(result.details.dryRun).toBe(true);
     expect(gitCalls.length).toBe(0);
   });
 
   test('createMergeRequest creates branch + posts API', async () => {
-    const gitCalls: string[] = [];
-    const fakeGit = (args: string): string => {
+    const gitCalls: string[][] = [];
+    const fakeGit = (args: string[]): string => {
       gitCalls.push(args);
-      if (args === 'branch --show-current') { return 'main'; }
-      if (args === 'status --porcelain') { return ' M file.ts'; }
+      if (args.join(' ') === 'branch --show-current') { return 'main'; }
+      if (args.join(' ') === 'status --porcelain') { return ' M file.ts'; }
       return '';
     };
     globalThis.fetch = (async () =>
@@ -75,6 +75,25 @@ describe('gitlab merge request', () => {
       { git: fakeGit, contextIid: 5, contextType: 'issue' }
     );
     expect(result.details.pullRequestNumber).toBe(31);
-    expect(gitCalls.some(c => c.startsWith('push origin'))).toBe(true);
+    expect(gitCalls.some(c => c[0] === 'push' && c[1] === 'origin')).toBe(true);
+  });
+
+  test('createMergeRequest passes a metacharacter title to git as a literal arg', async () => {
+    const commitArgs: string[][] = [];
+    const fakeGit = (args: string[]): string => {
+      commitArgs.push(args);
+      if (args.join(' ') === 'branch --show-current') { return 'main'; }
+      if (args.join(' ') === 'status --porcelain') { return ' M file.ts'; }
+      return '';
+    };
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ iid: 1, web_url: 'u', source_branch: 's', target_branch: 'main' }), { status: 201 })
+    ) as unknown as typeof fetch;
+
+    const dangerous = 'fix `rm -rf /` "$(whoami)"';
+    await createMergeRequest({ title: dangerous }, { git: fakeGit, contextIid: 1, contextType: 'issue' });
+    const commit = commitArgs.find(c => c[0] === 'commit');
+    // The title is a single arg, byte-for-byte — never spliced into a shell string.
+    expect(commit).toEqual(['commit', '-m', dangerous]);
   });
 });

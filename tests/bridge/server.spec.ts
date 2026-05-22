@@ -1,5 +1,10 @@
-import { describe, expect, test, mock } from 'bun:test';
-import { handleRequest, type BridgeConfig, type GitLabClient } from '../../bridge/server';
+import { describe, expect, test, mock, afterEach } from 'bun:test';
+import {
+  handleRequest,
+  loadConfig,
+  type BridgeConfig,
+  type GitLabClient,
+} from '../../bridge/server';
 
 function makeClient(overrides?: Partial<GitLabClient>): GitLabClient {
   return {
@@ -61,5 +66,37 @@ describe('bridge server', () => {
     expect(res.status).toBe(201);
     expect(client.postNote).toHaveBeenCalled();
     expect(client.triggerPipeline).toHaveBeenCalledTimes(1);
+  });
+
+  test('returns 502 when a GitLab client call throws', async () => {
+    const client = makeClient({
+      getAccessLevel: mock(async () => {
+        throw new Error('network down');
+      }),
+    });
+    const res = await handleRequest(req(noteHook), config, client);
+    expect(res.status).toBe(502);
+    expect(client.triggerPipeline).not.toHaveBeenCalled();
+  });
+});
+
+describe('loadConfig minAccessLevel', () => {
+  const saved = { ...process.env };
+  afterEach(() => {
+    process.env = { ...saved };
+  });
+
+  test('falls back to 30 when PI_MIN_ACCESS_LEVEL is malformed', () => {
+    process.env.PI_WEBHOOK_SECRET = 's';
+    process.env.PI_TRIGGER_TOKEN = 't';
+    process.env.PI_MIN_ACCESS_LEVEL = 'abc';
+    expect(loadConfig().minAccessLevel).toBe(30);
+  });
+
+  test('honors a valid PI_MIN_ACCESS_LEVEL', () => {
+    process.env.PI_WEBHOOK_SECRET = 's';
+    process.env.PI_TRIGGER_TOKEN = 't';
+    process.env.PI_MIN_ACCESS_LEVEL = '40';
+    expect(loadConfig().minAccessLevel).toBe(40);
   });
 });
