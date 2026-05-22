@@ -1,53 +1,38 @@
 /**
- * @file Real implementation of GitAdapter using the GitHub platform module.
- */
-
-import { Temporal } from '@js-temporal/polyfill';
-import {
-  addReaction,
-  deleteReaction,
-  createFinalComment,
-  postInitialComment,
-  getPrompt,
-  setCoreAdapter,
-  getStartTimeFromContext,
-  type CreateReactionType,
-} from '../platform/github';
-import type { GitAdapter, CommentMetadata, CoreAdapter } from '../types';
-
-/**
- * Production adapter for GitHub platform operations.
+ * @file Provider-delegating GitAdapter.
  *
- * Wraps the git module to provide a testable interface for platform
- * operations (reactions, comments, prompts).
+ * Adapts a platform-neutral PlatformProvider to the GitAdapter interface used
+ * by the orchestrator for the comment/reaction lifecycle.
  */
-export class RealGitAdapter implements GitAdapter {
-  constructor(private readonly core: CoreAdapter) {
-    // Set the module-level CoreAdapter for use by github functions and Pi tools
-    setCoreAdapter(core);
+
+import type { Temporal } from '@js-temporal/polyfill';
+import type { GitAdapter, CommentMetadata } from '../types';
+import type { PlatformProvider, ReactionHandle } from '../platform';
+
+export class ProviderGitAdapter implements GitAdapter {
+  constructor(private readonly provider: PlatformProvider) {}
+
+  addReaction(): Promise<ReactionHandle | undefined> {
+    return this.provider.addReaction();
   }
 
-  async addReaction() {
-    return addReaction();
+  deleteReaction(reaction: ReactionHandle | undefined): Promise<void> {
+    return this.provider.deleteReaction(reaction);
   }
 
-  async deleteReaction(reaction: CreateReactionType | undefined) {
-    await deleteReaction(reaction);
+  postInitialComment(): Promise<void> {
+    return this.provider.postInitialComment();
   }
 
-  async postInitialComment(): Promise<void> {
-    await postInitialComment();
+  createFinalComment(body: string, metadata: CommentMetadata): Promise<void> {
+    return this.provider.createFinalComment(body, metadata);
   }
 
-  async createFinalComment(body: string, metadata: CommentMetadata): Promise<void> {
-    await createFinalComment(body, metadata);
-  }
-
-  async getPrompt(inputPrompt?: string): Promise<string | undefined> {
-    return getPrompt(inputPrompt);
+  getPrompt(inputPrompt?: string): Promise<string | undefined> {
+    return this.provider.getPrompt(inputPrompt);
   }
 
   getStartTime(): Temporal.Instant | undefined {
-    return getStartTimeFromContext();
+    return this.provider.getStartTime();
   }
 }

@@ -1,32 +1,22 @@
 /**
- * @file GitHub Action entry point.
- *
- * Orchestrates the action by creating adapters and passing them to the
- * ActionOrchestrator, which handles the complete execution flow.
+ * @file CI entry point — detects the platform and wires neutral adapters.
  */
-
-import * as core from '@actions/core';
 
 import { ActionOrchestrator } from './orchestrator';
-import { RealCoreAdapter } from './adapters/core-adapter';
-import { RealGitAdapter } from './adapters/git-adapter';
-import { createRealPiAgent } from './adapters/pi-agent-adapter';
+import { detectPlatform } from './platform/detect';
+import { createCoreAdapter } from './adapters/core-adapter-factory';
 import { createPlatformProvider } from './platform';
+import { ProviderGitAdapter } from './adapters/git-adapter';
+import { createRealPiAgent } from './adapters/pi-agent-adapter';
 
-/**
- * Run the Pi coding agent end-to-end.
- *
- * Creates real adapters for Core, Git platform, and Pi agent, then passes them
- * to the orchestrator which handles the execution flow.
- *
- * @throws Rethrows any error from the orchestrator.
- */
 export async function run() {
-  const coreAdapter = new RealCoreAdapter();
-  const gitAdapter = new RealGitAdapter(coreAdapter);
-  const platformProvider = createPlatformProvider();
+  const platform = detectPlatform();
+  const core = createCoreAdapter(platform);
+  const platformProvider = createPlatformProvider(platform, core);
+  const gitAdapter = new ProviderGitAdapter(platformProvider);
+
   const orchestrator = new ActionOrchestrator(
-    coreAdapter,
+    core,
     gitAdapter,
     createRealPiAgent,
     platformProvider
@@ -35,10 +25,9 @@ export async function run() {
   await orchestrator.execute();
 }
 
-
 run().catch(error => {
-  // Safety net – the orchestrator should have already called core.setFailed,
-  // but ensure the action is always marked as failed on any unhandled error.
   console.error('Unhandled error in run():', error);
-  core.setFailed(`Unhandled error: ${error instanceof Error ? error.message : String(error)}`);
+  const msg = error instanceof Error ? error.message : String(error);
+  console.error(`Unhandled error: ${msg}`);
+  process.exitCode = 1;
 });

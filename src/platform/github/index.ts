@@ -91,7 +91,7 @@ const moduleContext = new GitHubModuleContext();
 /**
  * Set the CoreAdapter for the github module.
  *
- * Called by RealGitAdapter constructor during Action initialization.
+ * Called by createPlatformProvider during Action initialization.
  * Tests can inject a mock CoreAdapter for unit testing.
  *
  * @param core - The CoreAdapter instance to use.

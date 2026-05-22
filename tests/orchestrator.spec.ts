@@ -20,7 +20,7 @@ import { describe, expect, test, mock, beforeEach, afterEach } from 'bun:test';
 import { Temporal } from '@js-temporal/polyfill';
 import { ActionOrchestrator } from '../src/orchestrator';
 import type { CoreAdapter, GitAdapter, PiAgent } from '../src/types';
-import type { CreateReactionType, PlatformProvider } from '../src/platform';
+import type { PlatformProvider } from '../src/platform';
 
 function setupMocks(coreOverrides?: Partial<Record<string, string>>) {
   const getInputMock = mock((name: string) => {
@@ -52,7 +52,7 @@ function setupMocks(coreOverrides?: Partial<Record<string, string>>) {
     warning: warningMock,
   } as any;
 
-  const addReactionMock = mock(async () => ({ data: { id: 123 } }) as CreateReactionType);
+  const addReactionMock = mock(async () => ({ id: 123 }));
   const deleteReactionMock = mock(async () => {});
   const postInitialCommentMock = mock(async () => {});  // no args — stateless
   const createFinalCommentMock = mock(async () => {});
@@ -88,13 +88,19 @@ function setupMocks(coreOverrides?: Partial<Record<string, string>>) {
       payload: {},
       serverUrl: 'https://github.com',
       runId: 123,
-      workspace: '/tmp',
+      // Mirror the GitHub provider: workspace is sourced from GITHUB_WORKSPACE.
+      // The prompt_file tests set this env var to a temp dir.
+      workspace: process.env.GITHUB_WORKSPACE ?? '/tmp',
     })),
     addReaction: mock(async () => undefined),
     deleteReaction: mock(async () => {}),
     createFinalComment: mock(async () => {}),
     getPrompt: mock(async () => 'test prompt'),
     getStartTime: mock(() => undefined),
+    postInitialComment: mock(async () => {}),
+    // Mirror the GitHub provider: template context is the live github.context.
+    // The prompt_file tests mutate github.context.payload via setPayload().
+    getTemplateContext: mock(() => github.context as unknown as Record<string, unknown>),
     createPullRequest: mock(async () => ({
       content: [{ type: 'text', text: 'PR created' }],
       details: { pullRequestNumber: 1, pullRequestUrl: '', headBranch: '', baseBranch: '', dryRun: false },
@@ -143,7 +149,7 @@ describe('ActionOrchestrator', () => {
     const m = setupMocks();
     await createOrchestrator(m).execute();
     expect(m.mockGit.addReaction).toHaveBeenCalled();
-    expect(m.mockGit.deleteReaction).toHaveBeenCalledWith({ data: { id: 123 } });
+    expect(m.mockGit.deleteReaction).toHaveBeenCalledWith({ id: 123 });
   });
 
   test('handles session stats in outputs and comment metadata', async () => {

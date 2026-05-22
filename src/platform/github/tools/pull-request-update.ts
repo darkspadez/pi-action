@@ -7,14 +7,16 @@
 
 import * as core from '@actions/core';
 import * as github from '@actions/github';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { getOctokit } from '../octokit';
 import { MAX_TITLE_LENGTH } from '../constants';
 
-function git(args: string): string {
+function git(args: string[]): string {
   const workspace = process.env.GITHUB_WORKSPACE ?? process.cwd();
   try {
-    return execSync(`git -C "${workspace}" ${args}`, {
+    // execFileSync (no shell) so agent-controlled values (titles, branches)
+    // can never be interpreted as shell syntax.
+    return execFileSync('git', ['-C', workspace, ...args], {
       encoding: 'utf-8',
       timeout: 60_000,
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -25,7 +27,7 @@ function git(args: string): string {
     const stdout = err.stdout?.trim();
     const status = err.status ?? '?';
     const detail = [stderr, stdout].filter(Boolean).join('\n');
-    const base = `git ${args} exited with status ${status}`;
+    const base = `git ${args.join(' ')} exited with status ${status}`;
     throw new Error(detail ? `${base}:\n${detail}` : base);
   }
 }
@@ -132,8 +134,8 @@ export async function updatePullRequest(
 
   // Checkout PR branch, stage, commit, push
   try {
-    git(`checkout ${headBranch}`);
-    git(`add -A`);
+    git(['checkout', headBranch]);
+    git(['add', '-A']);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     core.error(`[update_pull_request] git setup failed:\n${message}`);
@@ -141,12 +143,12 @@ export async function updatePullRequest(
   }
 
   let commitSha: string | undefined;
-  if (git(`status --porcelain`)) {
+  if (git(['status', '--porcelain'])) {
     const commitMessage = params.message ?? `Update PR #${resolvedPullNumber}: changes by pi coding agent`;
     try {
-      git(`commit -m "${commitMessage.replace(/"/g, '\\"')}"`);
-      git(`push origin ${headBranch}`);
-      commitSha = git(`rev-parse HEAD`);
+      git(['commit', '-m', commitMessage]);
+      git(['push', 'origin', headBranch]);
+      commitSha = git(['rev-parse', 'HEAD']);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       core.error(`[update_pull_request] commit/push failed:\n${message}`);

@@ -11,7 +11,7 @@ export default [
     ignores: ["dist/**", "node_modules/**", "*.js"],
   },
   {
-    files: ["src/**/*.ts"],
+    files: ["src/**/*.ts", "bridge/**/*.ts"],
     languageOptions: {
       parser: tsParser,
       parserOptions: {
