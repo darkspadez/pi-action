@@ -4,7 +4,9 @@ import {
   getIssueOrMRThread,
   addIssueComment,
   createInlineComment,
+  listComments,
 } from '../../../src/platform/gitlab/thread';
+import { MAX_REVIEW_COMMENTS } from '../../../src/platform/gitlab/constants';
 import type { CoreAdapter } from '../../../src/types';
 
 const core: CoreAdapter = {
@@ -105,5 +107,34 @@ describe('gitlab thread + comments', () => {
     expect(captured.position.new_path).toBe('a.ts');
     expect(captured.position.new_line).toBe(10);
     expect(captured.position.head_sha).toBe('h');
+  });
+
+  test('listComments caps review comments at MAX_REVIEW_COMMENTS within a page', async () => {
+    // One page with more positional notes than the cap (50).
+    const discussions = Array.from({ length: MAX_REVIEW_COMMENTS + 10 }, (_, i) => ({
+      id: `d${i}`,
+      notes: [
+        {
+          id: i + 1,
+          body: `note ${i}`,
+          author: { username: 'bob' },
+          created_at: 'c',
+          position: { new_path: 'a.ts', new_line: i + 1 },
+        },
+      ],
+    }));
+    globalThis.fetch = (async (url: string) => {
+      if (url.includes('/discussions')) {
+        return url.includes('page=2') ? jsonResponse([]) : jsonResponse(discussions);
+      }
+      return jsonResponse([]);
+    }) as unknown as typeof fetch;
+
+    const result = await listComments({
+      pull_number: 7,
+      include_review_comments: true,
+      include_issue_comments: false,
+    });
+    expect(result.review_comments.length).toBe(MAX_REVIEW_COMMENTS);
   });
 });

@@ -129,6 +129,9 @@ async function fetchDiffDiscussions(mrIid: number): Promise<ReviewComment[]> {
       }
       for (const d of discussions) {
         for (const n of d.notes) {
+          if (out.length >= MAX_REVIEW_COMMENTS) {
+            break;
+          }
           if (!n.position) {
             continue;
           }
@@ -143,6 +146,9 @@ async function fetchDiffDiscussions(mrIid: number): Promise<ReviewComment[]> {
             created_at: n.created_at,
             body: n.body,
           });
+        }
+        if (out.length >= MAX_REVIEW_COMMENTS) {
+          break;
         }
       }
       if (discussions.length < perPage) {

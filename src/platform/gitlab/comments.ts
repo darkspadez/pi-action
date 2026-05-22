@@ -3,7 +3,7 @@
  */
 
 import { Temporal } from '@js-temporal/polyfill';
-import { gitlabRequest, gitlabRequestWithHeaders, projectId } from './api';
+import { gitlabRequest, gitlabRequestWithHeaders, gitlabRequestVoid, projectId } from './api';
 import { getCoreAdapter } from './index';
 import {
   buildContext,
@@ -292,7 +292,7 @@ export async function deleteReaction(handle: { id: number } | undefined): Promis
     return;
   }
   try {
-    await gitlabRequest(
+    await gitlabRequestVoid(
       'DELETE',
       `${noteablePath(target.kind, target.iid)}/notes/${noteId}/award_emoji/${handle.id}`
     );

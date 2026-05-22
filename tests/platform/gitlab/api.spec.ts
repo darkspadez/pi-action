@@ -1,6 +1,12 @@
 import { describe, expect, test, beforeEach, afterEach, mock } from 'bun:test';
 import { resetModuleContext } from '../../../src/platform/gitlab/index';
-import { gitlabRequest, projectId, apiBase, GitLabApiError } from '../../../src/platform/gitlab/api';
+import {
+  gitlabRequest,
+  gitlabRequestVoid,
+  projectId,
+  apiBase,
+  GitLabApiError,
+} from '../../../src/platform/gitlab/api';
 import type { CoreAdapter } from '../../../src/types';
 
 const core: CoreAdapter = {
@@ -63,10 +69,17 @@ describe('gitlab api client', () => {
     }
   });
 
-  test('gitlabRequest resolves to undefined on an empty 204 response', async () => {
+  test('gitlabRequestVoid resolves on an empty 204 response without parsing a body', async () => {
     globalThis.fetch = (async () =>
       new Response(null, { status: 204 })) as unknown as typeof fetch;
-    const result = await gitlabRequest('DELETE', '/projects/42/merge_requests/1/award_emoji/9');
-    expect(result).toBeUndefined();
+    await expect(
+      gitlabRequestVoid('DELETE', '/projects/42/merge_requests/1/award_emoji/9')
+    ).resolves.toBeUndefined();
+  });
+
+  test('gitlabRequestVoid throws GitLabApiError on a non-2xx response', async () => {
+    globalThis.fetch = (async () =>
+      new Response('nope', { status: 404 })) as unknown as typeof fetch;
+    await expect(gitlabRequestVoid('DELETE', '/x')).rejects.toThrow(/404/);
   });
 });

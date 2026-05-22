@@ -64,27 +64,14 @@ function buildUrl(path: string, query?: GitLabRequestOptions['query']): string {
 }
 
 /**
- * Perform a GitLab API request. Throws on non-2xx with status + body text.
+ * Perform the HTTP request and return the raw Response. Throws GitLabApiError
+ * (carrying the status) on a non-2xx response. Body parsing is left to callers.
  */
-export async function gitlabRequest<T = unknown>(
+async function rawRequest(
   method: string,
   path: string,
   opts: GitLabRequestOptions = {}
-): Promise<T> {
-  const { response, data } = await gitlabRequestWithHeaders<T>(method, path, opts);
-  void response;
-  return data;
-}
-
-/**
- * Like {@link gitlabRequest} but also returns the Response (for pagination
- * headers like x-total).
- */
-export async function gitlabRequestWithHeaders<T = unknown>(
-  method: string,
-  path: string,
-  opts: GitLabRequestOptions = {}
-): Promise<{ data: T; response: Response }> {
+): Promise<Response> {
   const headers: Record<string, string> = { 'PRIVATE-TOKEN': token() };
   let body: string | undefined;
   if (opts.body !== undefined) {
@@ -103,15 +90,43 @@ export async function gitlabRequestWithHeaders<T = unknown>(
       response.status
     );
   }
+  return response;
+}
 
-  if (opts.raw) {
-    return { data: (await response.text()) as T, response };
-  }
+/**
+ * Perform a GitLab API request that returns a body. Throws on non-2xx.
+ */
+export async function gitlabRequest<T = unknown>(
+  method: string,
+  path: string,
+  opts: GitLabRequestOptions = {}
+): Promise<T> {
+  const { data } = await gitlabRequestWithHeaders<T>(method, path, opts);
+  return data;
+}
 
-  // Successful responses with no body (e.g. 204 from DELETE) must not be
-  // parsed as JSON — that throws. Return undefined for the empty-body case.
-  const isEmpty =
-    response.status === 204 || response.headers.get('content-length') === '0';
-  const data = (isEmpty ? undefined : await response.json()) as T;
+/**
+ * Like {@link gitlabRequest} but also returns the Response (for pagination
+ * headers like x-total).
+ */
+export async function gitlabRequestWithHeaders<T = unknown>(
+  method: string,
+  path: string,
+  opts: GitLabRequestOptions = {}
+): Promise<{ data: T; response: Response }> {
+  const response = await rawRequest(method, path, opts);
+  const data = (opts.raw ? await response.text() : await response.json()) as T;
   return { data, response };
+}
+
+/**
+ * Perform a request expected to have no response body (e.g. DELETE → 204).
+ * Throws on non-2xx; the success body, if any, is ignored.
+ */
+export async function gitlabRequestVoid(
+  method: string,
+  path: string,
+  opts: GitLabRequestOptions = {}
+): Promise<void> {
+  await rawRequest(method, path, opts);
 }
