@@ -4,7 +4,28 @@
  */
 import { describe, expect, test, mock } from 'bun:test';
 import { ProviderGitAdapter } from '../../src/adapters/git-adapter';
-import type { PlatformProvider, ReactionHandle } from '../../src/platform';
+import type {
+  PlatformProvider,
+  ReactionHandle,
+  CreatePullRequestDetails,
+  UpdatePullRequestDetails,
+} from '../../src/platform';
+
+const createPullRequestDetails: CreatePullRequestDetails = {
+  pullRequestNumber: 1,
+  pullRequestUrl: 'https://example.com/pull/1',
+  headBranch: 'feature',
+  baseBranch: 'main',
+  dryRun: false,
+};
+
+const updatePullRequestDetails: UpdatePullRequestDetails = {
+  pullRequestNumber: 1,
+  pullRequestUrl: 'https://example.com/pull/1',
+  headBranch: 'feature',
+  baseBranch: 'main',
+  dryRun: false,
+};
 
 function createMockProvider(overrides?: Partial<PlatformProvider>): PlatformProvider {
   return {
@@ -24,14 +45,33 @@ function createMockProvider(overrides?: Partial<PlatformProvider>): PlatformProv
     createFinalComment: mock(async () => {}),
     getPrompt: mock(async () => 'p'),
     getStartTime: mock(() => undefined),
-    createPullRequest: mock(async () => ({ content: [], details: {} as any })),
-    updatePullRequest: mock(async () => ({ content: [], details: {} as any })),
+    createPullRequest: mock(async () => ({ content: [], details: createPullRequestDetails })),
+    updatePullRequest: mock(async () => ({ content: [], details: updatePullRequestDetails })),
     getIssueOrPRThread: mock(async () => undefined),
     getPRDiff: mock(async () => ''),
-    addIssueComment: mock(async () => ({}) as any),
-    updateComment: mock(async () => ({}) as any),
-    createInlineComment: mock(async () => ({}) as any),
-    listComments: mock(async () => ({}) as any),
+    addIssueComment: mock(async () => ({
+      comment_id: 1,
+      issue_number: 1,
+      url: 'https://example.com/comment/1',
+    })),
+    updateComment: mock(async () => ({
+      comment_id: 1,
+      url: 'https://example.com/comment/1',
+      updated: true,
+    })),
+    createInlineComment: mock(async () => ({
+      comment_id: 1,
+      pull_number: 1,
+      path: 'src/file.ts',
+      line: 1,
+      url: 'https://example.com/comment/1',
+    })),
+    listComments: mock(async () => ({
+      issue_comments: [],
+      review_comments: [],
+      total_issue_comments: 0,
+      total_review_comments: 0,
+    })),
     ...overrides,
   } as PlatformProvider;
 }

@@ -241,7 +241,7 @@ export async function addIssueComment(
   // MRs have independent iid sequences, so probing /issues first could post to
   // an unrelated issue that happens to share the iid with the target MR.
   const ctxTarget = resolveTarget();
-  if (ctxTarget && ctxTarget.iid === issue_number) {
+  if (ctxTarget?.iid === issue_number) {
     const note = await addNote(ctxTarget.kind, issue_number, body);
     return {
       comment_id: note.id,

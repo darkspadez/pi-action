@@ -102,6 +102,10 @@ function getTrigger(): string {
   return getCoreAdapter().getInput('trigger') || DEFAULT_TRIGGER;
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /** Start time: webhook note time, else CI pipeline creation time. */
 export function getStartTimeFromContext(): Temporal.Instant | undefined {
   const ev = parseEvent();
@@ -147,6 +151,7 @@ export function getTriggeringNoteBody(): string | undefined {
   // of the trigger phrase is preserved.
   const trigger = getTrigger();
   const trimmed = note.trimStart();
-  const stripped = trimmed.startsWith(trigger) ? trimmed.slice(trigger.length) : trimmed;
+  const leadingTrigger = new RegExp(`^${escapeRegExp(trigger)}(?=$|\\s)`);
+  const stripped = leadingTrigger.test(trimmed) ? trimmed.slice(trigger.length) : trimmed;
   return stripped.trim();
 }

@@ -27,6 +27,33 @@ describe('bridge handler', () => {
     ).toBe(false);
   });
 
+  test('shouldTrigger false when trigger is not the leading command token', () => {
+    expect(
+      shouldTrigger(
+        {
+          ...baseHook,
+          object_attributes: { ...baseHook.object_attributes, note: 'please /pi do X' },
+        },
+        '/pi'
+      )
+    ).toBe(false);
+    expect(
+      shouldTrigger(
+        { ...baseHook, object_attributes: { ...baseHook.object_attributes, note: '/pipeline' } },
+        '/pi'
+      )
+    ).toBe(false);
+  });
+
+  test('shouldTrigger allows leading whitespace before the trigger command', () => {
+    expect(
+      shouldTrigger(
+        { ...baseHook, object_attributes: { ...baseHook.object_attributes, note: '  /pi fix' } },
+        '/pi'
+      )
+    ).toBe(true);
+  });
+
   test('buildTriggerForm sets ref to MR source branch and passes event JSON', () => {
     const form = buildTriggerForm(baseHook, { token: 'trig', initialNoteId: 99 });
     expect(form.get('token')).toBe('trig');

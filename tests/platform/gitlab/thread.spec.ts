@@ -93,20 +93,28 @@ describe('gitlab thread + comments', () => {
   });
 
   test('createInlineComment posts a diff discussion with position', async () => {
-    let captured: any;
+    let captured:
+      | {
+          position: {
+            new_path?: string;
+            new_line?: number;
+            head_sha?: string;
+          };
+        }
+      | undefined;
     globalThis.fetch = (async (url: string, init: RequestInit) => {
       if (url.endsWith('/merge_requests/7')) {
         return jsonResponse({ diff_refs: { base_sha: 'b', start_sha: 's', head_sha: 'h' } });
       }
-      captured = JSON.parse(String(init.body));
+      captured = JSON.parse(String(init.body)) as typeof captured;
       return jsonResponse({ id: 'disc1', notes: [{ id: 88 }] }, 201);
     }) as unknown as typeof fetch;
 
     const details = await createInlineComment({ pull_number: 7, path: 'a.ts', line: 10, body: 'nit' });
     expect(details.comment_id).toBe(88);
-    expect(captured.position.new_path).toBe('a.ts');
-    expect(captured.position.new_line).toBe(10);
-    expect(captured.position.head_sha).toBe('h');
+    expect(captured?.position.new_path).toBe('a.ts');
+    expect(captured?.position.new_line).toBe(10);
+    expect(captured?.position.head_sha).toBe('h');
   });
 
   test('listComments caps review comments at MAX_REVIEW_COMMENTS within a page', async () => {

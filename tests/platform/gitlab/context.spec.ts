@@ -48,6 +48,13 @@ describe('gitlab context', () => {
       issue: { iid: 1 },
     });
     expect(getTriggeringNoteBody()).toBe('please /pi do X');
+
+    process.env.PI_GITLAB_EVENT = JSON.stringify({
+      object_kind: 'note',
+      object_attributes: { note: '/pipeline run', noteable_type: 'Issue' },
+      issue: { iid: 1 },
+    });
+    expect(getTriggeringNoteBody()).toBe('/pipeline run');
   });
 
   test('buildContext from MR pipeline vars', () => {

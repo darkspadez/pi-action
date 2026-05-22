@@ -16,12 +16,24 @@ export interface NoteHook {
   project?: { id?: number; path_with_namespace?: string; default_branch?: string };
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function hasLeadingTrigger(note: string, trigger: string): boolean {
+  const command = trigger.trim();
+  if (!command) {
+    return false;
+  }
+  return new RegExp(`^\\s*${escapeRegExp(command)}(?=$|\\s)`).test(note);
+}
+
 export function shouldTrigger(hook: NoteHook, trigger: string): boolean {
   if (hook.object_kind !== 'note') {
     return false;
   }
   const note = hook.object_attributes?.note ?? '';
-  return note.includes(trigger);
+  return hasLeadingTrigger(note, trigger);
 }
 
 export function isMergeRequest(hook: NoteHook): boolean {
